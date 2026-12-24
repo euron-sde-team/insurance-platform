@@ -73,8 +73,21 @@ export interface QuoteInput {
   claims_last_3_years: number;
 }
 
+export interface ListParams {
+  status?: string;
+  q?: string;
+}
+
+export function queryString(params: ListParams): string {
+  const qs = new URLSearchParams();
+  if (params.status && params.status !== "all") qs.set("status", params.status);
+  if (params.q?.trim()) qs.set("q", params.q.trim());
+  const s = qs.toString();
+  return s ? `?${s}` : "";
+}
+
 export const quotesApi = {
-  list: () => api<Quote[]>("/quotes"),
+  list: (params: ListParams = {}) => api<Quote[]>(`/quotes${queryString(params)}`),
   create: (body: QuoteInput) => api<Quote>("/quotes", { method: "POST", body: JSON.stringify(body) }),
   submit: (id: number) => api<Quote>(`/quotes/${id}/submit`, { method: "POST" }),
   decide: (id: number, decision: string, reason_code: string) =>
@@ -85,7 +98,7 @@ export const quotesApi = {
 };
 
 export const policiesApi = {
-  list: () => api<Policy[]>("/policies"),
+  list: (params: ListParams = {}) => api<Policy[]>(`/policies${queryString(params)}`),
   get: (id: number) => api<Policy>(`/policies/${id}`),
   issue: (quote_id: number) => api<Policy>("/policies/issue", { method: "POST", body: JSON.stringify({ quote_id }) }),
   renew: (id: number) => api<Policy>(`/policies/${id}/renew`, { method: "POST" }),
@@ -101,7 +114,7 @@ export interface ClaimInput {
 }
 
 export const claimsApi = {
-  list: () => api<Claim[]>("/claims"),
+  list: (params: ListParams = {}) => api<Claim[]>(`/claims${queryString(params)}`),
   get: (id: number) => api<Claim>(`/claims/${id}`),
   create: (body: ClaimInput) => api<Claim>("/claims", { method: "POST", body: JSON.stringify(body) }),
   assess: (id: number, assessed_amount_cents: number, recommendation: string, reason_code: string) =>

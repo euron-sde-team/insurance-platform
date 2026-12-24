@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { statusTone, type Tone } from "../types";
+import { prettyStatus, statusTone, type Tone } from "../types";
+import { Icon, type IconName } from "./icons";
 
 export function Logo({ size = 34 }: { size?: number }) {
   return (
@@ -24,7 +25,78 @@ export function Logo({ size = 34 }: { size?: number }) {
 
 export function StatusChip({ status }: { status: string }) {
   const tone: Tone = statusTone(status);
-  return <span className={`chip chip-${tone}`}>{status.replace(/_/g, " ")}</span>;
+  return <span className={`chip chip-${tone}`}>{prettyStatus(status)}</span>;
+}
+
+/** Search box + status chips + result count, shared by every list workspace. */
+export function FilterBar({
+  query,
+  onQuery,
+  status,
+  onStatus,
+  statuses,
+  count,
+  total,
+  placeholder,
+}: {
+  query: string;
+  onQuery: (v: string) => void;
+  status: string;
+  onStatus: (v: string) => void;
+  statuses: string[];
+  count: number;
+  total: number;
+  placeholder: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <label className="relative min-w-52 flex-1 sm:max-w-xs">
+        <Icon name="search" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
+        <input
+          className="input !pl-9"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          placeholder={placeholder}
+          aria-label="Search"
+        />
+      </label>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
+        {statuses.map((s) => (
+          <button
+            key={s}
+            onClick={() => onStatus(s)}
+            aria-pressed={status === s}
+            className={`rounded-full border px-3 py-1.5 text-sm font-semibold transition ${
+              status === s ? "border-teal bg-teal text-white" : "border-line bg-white text-ink-soft hover:bg-paper hover:text-ink"
+            }`}
+          >
+            {s === "all" ? "All" : prettyStatus(s)}
+          </button>
+        ))}
+      </div>
+      <p className="text-sm text-ink-soft tabular-nums">
+        {count} of {total} shown
+      </p>
+    </div>
+  );
+}
+
+export function ProgressBar({ paid, total, className = "" }: { paid: number; total: number; className?: string }) {
+  const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
+  return (
+    <div className={`h-2 overflow-hidden rounded-full bg-slate-soft ${className}`} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <div className="h-full rounded-full bg-teal transition-all" style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+export function NextActionTag({ icon, label }: { icon: IconName; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-soft px-2.5 py-1 text-xs font-bold text-amber">
+      <Icon name={icon} size={13} />
+      {label}
+    </span>
+  );
 }
 
 export function Card({ title, children, right }: { title?: string; children: ReactNode; right?: ReactNode }) {
