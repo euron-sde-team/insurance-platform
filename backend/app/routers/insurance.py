@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..database import SESSIONS, hash_password, verify_password
@@ -168,8 +168,18 @@ def register(router: APIRouter, get_session, bearer, current_user, role) -> None
 
     @router.get("/api/quotes")
     def list_quotes(session: Session = Depends(get_session), user: User = Depends(current_user),
-                    limit: int = Query(default=100, le=200)):
-        return [_quote_out(q) for q in session.scalars(select(Quote).order_by(Quote.id.desc()).limit(limit))]
+                    limit: int = Query(default=100, le=200), status: str | None = None, q: str | None = None):
+        stmt = select(Quote)
+        if status:
+            stmt = stmt.where(Quote.status == status)
+        if q:
+            needle = f"%{q}%"
+            stmt = stmt.where(or_(
+                func.lower(Quote.customer_name).like(func.lower(needle)),
+                func.lower(Quote.asset_registration).like(func.lower(needle)),
+                func.lower(Quote.product_version_code).like(func.lower(needle)),
+            ))
+        return [_quote_out(x) for x in session.scalars(stmt.order_by(Quote.id.desc()).limit(limit))]
 
     @router.post("/api/quotes", status_code=status.HTTP_201_CREATED)
     def create_quote(body: QuoteBody, user: User = Depends(role("broker", "admin")),
@@ -260,8 +270,18 @@ def register(router: APIRouter, get_session, bearer, current_user, role) -> None
 
     @router.get("/api/policies")
     def list_policies(session: Session = Depends(get_session), user: User = Depends(current_user),
-                      limit: int = Query(default=100, le=200)):
-        return [_policy_out(p) for p in session.scalars(select(Policy).order_by(Policy.id.desc()).limit(limit))]
+                      limit: int = Query(default=100, le=200), status: str | None = None, q: str | None = None):
+        stmt = select(Policy)
+        if status:
+            stmt = stmt.where(Policy.status == status)
+        if q:
+            needle = f"%{q}%"
+            stmt = stmt.where(or_(
+                func.lower(Policy.policy_number).like(func.lower(needle)),
+                func.lower(Policy.customer_name).like(func.lower(needle)),
+                func.lower(Policy.asset_registration).like(func.lower(needle)),
+            ))
+        return [_policy_out(x) for x in session.scalars(stmt.order_by(Policy.id.desc()).limit(limit))]
 
     @router.get("/api/policies/{policy_id}")
     def get_policy(policy_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)):
@@ -341,9 +361,20 @@ def register(router: APIRouter, get_session, bearer, current_user, role) -> None
 
     @router.get("/api/claims")
     def list_claims(session: Session = Depends(get_session), user: User = Depends(current_user),
-                    limit: int = Query(default=100, le=200)):
+                    limit: int = Query(default=100, le=200), status: str | None = None, q: str | None = None):
+        stmt = select(Claim)
+        if status:
+            stmt = stmt.where(Claim.status == status)
+        if q:
+            needle = f"%{q}%"
+            stmt = stmt.where(or_(
+                func.lower(Claim.reference).like(func.lower(needle)),
+                func.lower(Claim.claimant_name).like(func.lower(needle)),
+                func.lower(Claim.incident_location).like(func.lower(needle)),
+                func.lower(Claim.description).like(func.lower(needle)),
+            ))
         return [_claim_out(c, _paid_total(session, c.id))
-                for c in session.scalars(select(Claim).order_by(Claim.id.desc()).limit(limit))]
+                for c in session.scalars(stmt.order_by(Claim.id.desc()).limit(limit))]
 
     @router.get("/api/claims/{claim_id}")
     def get_claim(claim_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)):

@@ -142,6 +142,75 @@ export function payableOf(calc: Partial<ClaimCalculation> | null | undefined): n
   return calc?.net_payable_cents ?? 0;
 }
 
+/** "2026-01-05" -> "5 Jan 2026". Empty/invalid input passes through as "". */
+export function formatDate(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+export function prettyStatus(status: string): string {
+  const words = status.replace(/_/g, " ");
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
+}
+
+/** The next workflow verb for a role on an entity in a given status, or null. */
+export function nextAction(role: string, entity: "quote" | "policy" | "claim", status: string): string | null {
+  if (entity === "quote") {
+    if (canAct(role, "quote", status, "submit")) return "Submit for underwriting";
+    if (canAct(role, "quote", status, "decide")) return "Record decision";
+    return null;
+  }
+  if (entity === "policy" && status === "approved") {
+    return role === "ops" || role === "admin" ? "Issue policy" : null;
+  }
+  if (entity === "claim") {
+    if (canAct(role, "claim", status, "assess")) return "Assess claim";
+    if (canAct(role, "claim", status, "approve")) return "Approve settlement";
+    if (canAct(role, "claim", status, "pay")) return "Record payment";
+  }
+  return null;
+}
+
+export interface ListFilter {
+  status: string;
+  q: string;
+}
+
+const matches = (fields: string[], q: string): boolean => {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return true;
+  return fields.some((f) => f.toLowerCase().includes(needle));
+};
+
+export function filterQuotes(items: Quote[], { status, q }: ListFilter): Quote[] {
+  return items.filter(
+    (x) => (status === "all" || x.status === status) && matches([x.customer_name, x.asset_registration, x.product_version_code, x.asset_make], q),
+  );
+}
+
+export function filterPolicies(items: Policy[], { status, q }: ListFilter): Policy[] {
+  return items.filter(
+    (x) => (status === "all" || x.status === status) && matches([x.policy_number, x.customer_name, x.asset_registration, x.asset_make], q),
+  );
+}
+
+export function filterClaims(items: Claim[], { status, q }: ListFilter): Claim[] {
+  return items.filter(
+    (x) => (status === "all" || x.status === status) && matches([x.reference, x.claimant_name, x.incident_location, x.description], q),
+  );
+}
+
+export function filterProducts(items: ProductVersion[], { q }: Pick<ListFilter, "q">): ProductVersion[] {
+  return items.filter((x) => matches([x.version_code, x.name, ...x.exclusions], q));
+}
+
+/** Newest first (highest id), without mutating the input. */
+export function byNewest<T extends { id: number }>(items: T[]): T[] {
+  return [...items].sort((a, b) => b.id - a.id);
+}
+
 export type Tone = "green" | "amber" | "red" | "slate" | "blue";
 
 export function statusTone(status: string): Tone {
