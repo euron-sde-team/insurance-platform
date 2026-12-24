@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { authApi, getToken, setToken } from "./api";
 import type { User } from "./types";
-import { Logo } from "./components/ui";
+import { Logo, StatusChip } from "./components/ui";
+import { Icon, type IconName } from "./components/icons";
 import { DashboardPage, type View } from "./pages/Dashboard";
 import { ProductsPage } from "./pages/Products";
 import { QuotesPage } from "./pages/Quotes";
@@ -19,12 +20,12 @@ const DEMO_ACCOUNTS: Array<[string, string]> = [
   ["Auditor", "auditor@demo.test"],
 ];
 
-const NAV: Array<{ id: View; label: string }> = [
-  { id: "dashboard", label: "Dashboard" },
-  { id: "products", label: "Products" },
-  { id: "quotes", label: "Quotes" },
-  { id: "policies", label: "Policies" },
-  { id: "claims", label: "Claims" },
+const NAV: Array<{ id: View; label: string; icon: IconName }> = [
+  { id: "dashboard", label: "Dashboard", icon: "dashboard" },
+  { id: "products", label: "Products", icon: "products" },
+  { id: "quotes", label: "Quotes", icon: "quotes" },
+  { id: "policies", label: "Policies", icon: "policies" },
+  { id: "claims", label: "Claims", icon: "claims" },
 ];
 
 function LoginScreen({ onLogin }: { onLogin: (user: User, token: string) => void }) {
@@ -174,6 +175,7 @@ export default function App() {
                   view === item.id ? "bg-teal text-white" : "text-ink-soft hover:bg-paper hover:text-ink"
                 }`}
               >
+                <Icon name={item.icon} size={16} className="mr-1.5 inline-block align-[-3px]" />
                 {item.label}
               </button>
             ))}
@@ -181,7 +183,7 @@ export default function App() {
           <div className="flex items-center gap-3">
             <div className="text-right">
               <p className="text-sm font-semibold leading-tight">{user.name}</p>
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{user.role}</p>
+              <p className="mt-0.5"><StatusChip status={user.role} /></p>
             </div>
             <button
               className="btn-ghost !py-2 !px-3.5 text-sm"
