@@ -45,6 +45,16 @@ policy ──▶ claim (registered) ──▶ assessed ──▶ pending_approva
   guard is also enforced in the API: brokers cannot underwrite, intake cannot
   assess, auditors are read-only.
 
+## Screenshots
+
+| Sign in (role picker) | Dashboard | Products |
+|---|---|---|
+| ![Sign in](docs/assets/screenshots/01-login.png) | ![Dashboard](docs/assets/screenshots/02-dashboard.png) | ![Products](docs/assets/screenshots/03-products.png) |
+
+| Quotes | Policies | Claims workspace |
+|---|---|---|
+| ![Quotes](docs/assets/screenshots/04-quotes.png) | ![Policies](docs/assets/screenshots/05-policies.png) | ![Claims](docs/assets/screenshots/06-claims.png) |
+
 ## Quick start
 
 ```bash
