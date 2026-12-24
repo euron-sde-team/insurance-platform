@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { productsApi } from "../api";
 import type { ProductVersion } from "../types";
-import { money } from "../types";
-import { BreakDown, Card, EmptyState, ErrorBanner, Field } from "../components/ui";
+import { filterProducts, formatDate, money } from "../types";
+import { BreakDown, Card, EmptyState, ErrorBanner, Field, StatusChip } from "../components/ui";
+import { Icon } from "../components/icons";
 
 const DEMO_EXCLUSIONS = ["Flood damage", "Driving under influence", "Commercial use"];
 
@@ -22,6 +23,8 @@ export function ProductsPage({ userRole }: { userRole: string }) {
   });
   const [editing, setEditing] = useState<ProductVersion | null>(null);
   const [patch, setPatch] = useState({ deductible_cents: 0, base_premium_cents: 0, od_limit_cents: 0 });
+  const [query, setQuery] = useState("");
+  const [activeOnly, setActiveOnly] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -61,6 +64,7 @@ export function ProductsPage({ userRole }: { userRole: string }) {
   };
 
   const isAdmin = userRole === "admin";
+  const filtered = filterProducts(products, { q: query }).filter((p) => !activeOnly || p.active);
 
   return (
     <div className="space-y-6">
@@ -75,6 +79,7 @@ export function ProductsPage({ userRole }: { userRole: string }) {
         </div>
         {isAdmin && (
           <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
+            <Icon name="plus" size={16} className="mr-1.5 inline-block" />
             {showForm ? "Close form" : "New version"}
           </button>
         )}
@@ -116,15 +121,40 @@ export function ProductsPage({ userRole }: { userRole: string }) {
         </Card>
       )}
 
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="relative min-w-52 flex-1 sm:max-w-xs">
+          <Icon name="search" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
+          <input
+            className="input !pl-9"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search code, name or exclusion…"
+            aria-label="Search products"
+          />
+        </label>
+        <button
+          onClick={() => setActiveOnly((v) => !v)}
+          aria-pressed={activeOnly}
+          className={`rounded-full border px-3 py-1.5 text-sm font-semibold transition ${activeOnly ? "border-teal bg-teal text-white" : "border-line bg-white text-ink-soft hover:bg-paper hover:text-ink"}`}
+        >
+          Active only
+        </button>
+        <p className="text-sm text-ink-soft tabular-nums">
+          {filtered.length} of {products.length} shown
+        </p>
+      </div>
+
       {products.length === 0 ? (
         <EmptyState title="No product versions" hint="Seed data normally provides MOTOR-COMP-V1 and MOTOR-TP-V1." />
+      ) : filtered.length === 0 ? (
+        <EmptyState title="No products match" hint="Try a different search or clear the active-only filter." />
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">
-          {products.map((p) => (
+          {filtered.map((p) => (
             <Card
               key={p.version_code}
               title={p.name}
-              right={<span className="chip chip-blue">{p.version_code}</span>}
+              right={<span className="flex items-center gap-2"><span className="chip chip-blue">{p.version_code}</span><StatusChip status={p.active ? "active" : "inactive"} /></span>}
             >
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div>
@@ -154,7 +184,7 @@ export function ProductsPage({ userRole }: { userRole: string }) {
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-ink-soft">
-                  Tax {p.tax_rate_bps / 100}% · Effective {p.effective_from} · {p.active ? "Active" : "Inactive"}
+                  Tax {p.tax_rate_bps / 100}% · Effective {formatDate(p.effective_from)}
                 </p>
                 {isAdmin && (
                   <button

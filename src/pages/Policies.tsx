@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { policiesApi, quotesApi } from "../api";
 import type { Policy, Quote } from "../types";
-import { money, premiumTotal } from "../types";
-import { Card, EmptyState, ErrorBanner, MoneyStat, StatusChip } from "../components/ui";
+import { filterPolicies, formatDate, money, premiumTotal } from "../types";
+import { Card, EmptyState, ErrorBanner, FilterBar, MoneyStat, StatusChip } from "../components/ui";
+import { Icon } from "../components/icons";
 
 export function PoliciesPage({ userRole }: { userRole: string }) {
   const [policies, setPolicies] = useState<Policy[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [selected, setSelected] = useState<Policy | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -49,7 +52,8 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
 
   const canIssue = userRole === "ops" || userRole === "admin";
   const approvedQuotes = quotes.filter((q) => q.status === "approved");
-  const detail = selected ?? policies[0] ?? null;
+  const filtered = filterPolicies(policies, { status: statusFilter, q: query });
+  const detail = selected ?? filtered[0] ?? null;
 
   return (
     <div className="space-y-6">
@@ -64,6 +68,17 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
 
       <ErrorBanner message={error} />
 
+      <FilterBar
+        query={query}
+        onQuery={setQuery}
+        status={statusFilter}
+        onStatus={setStatusFilter}
+        statuses={["all", "active", "expired"]}
+        count={filtered.length}
+        total={policies.length}
+        placeholder="Search policy no., name, registration…"
+      />
+
       {canIssue && approvedQuotes.length > 0 && (
         <Card title="Approved quotes awaiting issuance">
           <ul className="divide-y divide-line">
@@ -77,7 +92,7 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
                     {q.asset_make} {q.asset_registration} · {q.product_version_code} · decided {q.decision_reason_code}
                   </p>
                 </div>
-                <button className="btn-primary !py-2" onClick={() => void issue(q.id)}>Issue policy</button>
+                <button className="btn-primary !py-2" onClick={() => void issue(q.id)}><Icon name="plus" size={15} className="mr-1.5 inline-block" /> Issue policy</button>
               </li>
             ))}
           </ul>
@@ -88,8 +103,10 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
         <div className="space-y-3 lg:col-span-2">
           {policies.length === 0 ? (
             <EmptyState title="No policies issued" hint={canIssue ? "Approve a quote, then issue it here." : "Policies will appear once issued."} />
+          ) : filtered.length === 0 ? (
+            <EmptyState title="No policies match" hint="Try a different search or status filter." />
           ) : (
-            policies.map((p) => (
+            filtered.map((p) => (
               <button
                 key={p.id}
                 onClick={() => setSelected(p)}
@@ -103,7 +120,7 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
                   {p.customer_name} · {p.asset_make} {p.asset_registration}
                 </p>
                 <p className="mt-1 text-sm text-ink-soft">
-                  {p.start_date} → {p.end_date} · {money(premiumTotal(p.premium))}
+                  {formatDate(p.start_date)} → {formatDate(p.end_date)} · {money(premiumTotal(p.premium))}
                 </p>
               </button>
             ))
@@ -122,7 +139,7 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
                 <div><dt className="label !mb-1">Customer</dt><dd className="font-medium">{detail.customer_name}</dd></div>
                 <div><dt className="label !mb-1">Asset</dt><dd className="font-medium">{detail.asset_make} · {detail.asset_registration}</dd></div>
                 <div><dt className="label !mb-1">Product version</dt><dd className="font-medium">{detail.product_version_code}</dd></div>
-                <div><dt className="label !mb-1">Term</dt><dd className="font-medium">{detail.start_date} → {detail.end_date}</dd></div>
+                <div><dt className="label !mb-1">Term</dt><dd className="font-medium">{formatDate(detail.start_date)} → {formatDate(detail.end_date)}</dd></div>
                 <div><dt className="label !mb-1">TP limit</dt><dd className="font-medium tabular-nums">{money(detail.coverage_snapshot.tp_limit_cents)}</dd></div>
                 <div><dt className="label !mb-1">Issued from quote</dt><dd className="font-medium">#{detail.quote_id}</dd></div>
               </dl>

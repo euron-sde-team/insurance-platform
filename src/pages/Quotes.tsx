@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { productsApi, quotesApi } from "../api";
 import type { ProductVersion, Quote } from "../types";
-import { canAct, money, premiumTotal } from "../types";
-import { BreakDown, Card, EmptyState, ErrorBanner, Field, MoneyStat, StatusChip } from "../components/ui";
+import { canAct, filterQuotes, money, nextAction, premiumTotal } from "../types";
+import { BreakDown, Card, EmptyState, ErrorBanner, Field, FilterBar, MoneyStat, NextActionTag, StatusChip } from "../components/ui";
+import { Icon } from "../components/icons";
 import { QUOTE_REASONS } from "./Dashboard";
 
 export function QuotesPage({ userRole }: { userRole: string }) {
@@ -21,6 +22,8 @@ export function QuotesPage({ userRole }: { userRole: string }) {
     claims_last_3_years: 0,
   });
   const [decision, setDecision] = useState({ decision: "approved", reason_code: "STANDARD" });
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -73,7 +76,8 @@ export function QuotesPage({ userRole }: { userRole: string }) {
   };
 
   const canCreate = userRole === "broker" || userRole === "admin";
-  const detail = selected ?? quotes[0] ?? null;
+  const filtered = filterQuotes(quotes, { status: statusFilter, q: query });
+  const detail = selected ?? filtered[0] ?? null;
 
   return (
     <div className="space-y-6">
@@ -88,6 +92,7 @@ export function QuotesPage({ userRole }: { userRole: string }) {
         </div>
         {canCreate && (
           <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
+            <Icon name="plus" size={16} className="mr-1.5 inline-block" />
             {showForm ? "Close form" : "New quote"}
           </button>
         )}
@@ -130,12 +135,25 @@ export function QuotesPage({ userRole }: { userRole: string }) {
         </Card>
       )}
 
+      <FilterBar
+        query={query}
+        onQuery={setQuery}
+        status={statusFilter}
+        onStatus={setStatusFilter}
+        statuses={["all", "draft", "submitted", "approved", "declined", "referred"]}
+        count={filtered.length}
+        total={quotes.length}
+        placeholder="Search name, registration, product…"
+      />
+
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="space-y-3 lg:col-span-2">
           {quotes.length === 0 ? (
             <EmptyState title="No quotes yet" hint="Create a quote to see the rating breakdown." />
+          ) : filtered.length === 0 ? (
+            <EmptyState title="No quotes match" hint="Try a different search or status filter." />
           ) : (
-            quotes.map((q) => (
+            filtered.map((q) => (
               <button
                 key={q.id}
                 onClick={() => setSelected(q)}
@@ -151,6 +169,11 @@ export function QuotesPage({ userRole }: { userRole: string }) {
                   {q.asset_make} {q.asset_registration} · {q.product_version_code} · age {q.asset_age_years}y · {q.claims_last_3_years} prior claim(s)
                 </p>
                 {q.decision_reason_code && <p className="mt-1 text-xs font-semibold text-ink-soft">Decision: {q.decision_reason_code}</p>}
+                {nextAction(userRole, "quote", q.status) && (
+                  <p className="mt-2">
+                    <NextActionTag icon="quotes" label={nextAction(userRole, "quote", q.status)!} />
+                  </p>
+                )}
               </button>
             ))
           )}

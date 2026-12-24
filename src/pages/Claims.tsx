@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { claimsApi, policiesApi } from "../api";
 import type { Claim, HistoryEvent, Policy } from "../types";
-import { canAct, money, payableOf } from "../types";
-import { BreakDown, Card, EmptyState, ErrorBanner, Field, MoneyStat, StatusChip } from "../components/ui";
+import { canAct, filterClaims, formatDate, money, nextAction, payableOf } from "../types";
+import { BreakDown, Card, EmptyState, ErrorBanner, Field, FilterBar, MoneyStat, NextActionTag, ProgressBar, StatusChip } from "../components/ui";
+import { Icon } from "../components/icons";
 
 const ASSESS_REASONS: Record<string, string[]> = {
   approve: ["STANDARD", "LOW_RISK", "VERIFIED", "COVERED"],
@@ -27,6 +28,8 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
   });
   const [assess, setAssess] = useState({ assessed_amount_cents: 0, recommendation: "approve", reason_code: "COVERED" });
   const [payment, setPayment] = useState({ amount_cents: 0, reference: "" });
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -53,6 +56,11 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Auto-open the first claim so the detail pane is never a dead end on arrival.
+  useEffect(() => {
+    if (!selected && claims.length > 0) void loadDetail(claims[0].id);
+  }, [claims, selected, loadDetail]);
 
   useEffect(() => {
     if (selected) void loadDetail(selected.id);
@@ -108,6 +116,7 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
   };
 
   const canRegister = userRole === "intake" || userRole === "broker" || userRole === "admin";
+  const filtered = filterClaims(claims, { status: statusFilter, q: query });
   const detail = selected ?? null;
   const remaining = detail ? Math.max(payableOf(detail.calculation) - detail.paid_cents, 0) : 0;
 
@@ -125,12 +134,24 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
         </div>
         {canRegister && (
           <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
+            <Icon name="plus" size={16} className="mr-1.5 inline-block" />
             {showForm ? "Close form" : "Register claim"}
           </button>
         )}
       </header>
 
       <ErrorBanner message={error} />
+
+      <FilterBar
+        query={query}
+        onQuery={setQuery}
+        status={statusFilter}
+        onStatus={setStatusFilter}
+        statuses={["all", "registered", "pending_approval", "approved", "rejected", "paid", "partially_paid"]}
+        count={filtered.length}
+        total={claims.length}
+        placeholder="Search reference, claimant, location…"
+      />
 
       {showForm && canRegister && (
         <Card title="Register a claim">
@@ -168,8 +189,10 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
         <div className="space-y-3 lg:col-span-2">
           {claims.length === 0 ? (
             <EmptyState title="No claims yet" hint="Register a claim against an active policy." />
+          ) : filtered.length === 0 ? (
+            <EmptyState title="No claims match" hint="Try a different search or status filter." />
           ) : (
-            claims.map((c) => (
+            filtered.map((c) => (
               <button
                 key={c.id}
                 onClick={() => void loadDetail(c.id)}
@@ -180,10 +203,15 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
                   <StatusChip status={c.status} />
                 </div>
                 <p className="mt-1 text-sm text-ink-soft">
-                  {c.claimant_name} · claimed {money(c.claimed_amount_cents)} · incident {c.incident_date}
+                  {c.claimant_name} · claimed {money(c.claimed_amount_cents)} · incident {formatDate(c.incident_date)}
                 </p>
                 {c.flags.length > 0 && (
                   <p className="mt-1 text-xs font-semibold text-amber">Flagged: {c.flags.join(", ")}</p>
+                )}
+                {nextAction(userRole, "claim", c.status) && (
+                  <p className="mt-2">
+                    <NextActionTag icon="claims" label={nextAction(userRole, "claim", c.status)!} />
+                  </p>
                 )}
               </button>
             ))
@@ -201,12 +229,20 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
                 </div>
                 <dl className="mt-5 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                   <div><dt className="label !mb-1">Policy</dt><dd className="font-medium">#{detail.policy_id}</dd></div>
-                  <div><dt className="label !mb-1">Incident</dt><dd className="font-medium">{detail.incident_date} · {detail.incident_location}</dd></div>
+                  <div><dt className="label !mb-1">Incident</dt><dd className="font-medium">{formatDate(detail.incident_date)} · {detail.incident_location}</dd></div>
                   <div className="sm:col-span-2"><dt className="label !mb-1">Description</dt><dd className="font-medium">{detail.description}</dd></div>
                   {detail.recommendation && (
                     <div><dt className="label !mb-1">Recommendation</dt><dd className="font-medium">{detail.recommendation} · {detail.reason_code}</dd></div>
                   )}
                   <div><dt className="label !mb-1">Paid so far</dt><dd className="font-medium tabular-nums">{money(detail.paid_cents)} of {money(payableOf(detail.calculation))}</dd></div>
+                  {payableOf(detail.calculation) > 0 && (
+                    <div className="sm:col-span-2">
+                      <ProgressBar paid={detail.paid_cents} total={payableOf(detail.calculation)} />
+                      <p className="mt-1 text-xs text-ink-soft tabular-nums">
+                        {detail.paid_cents >= payableOf(detail.calculation) ? "Fully paid" : `${money(payableOf(detail.calculation) - detail.paid_cents)} still due`}
+                      </p>
+                    </div>
+                  )}
                 </dl>
                 {detail.calculation && detail.calculation.breakdown?.length > 0 && (
                   <div className="mt-5">
