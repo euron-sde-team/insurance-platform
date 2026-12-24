@@ -166,6 +166,11 @@ def register(router: APIRouter, get_session, bearer, current_user, role) -> None
         asset_age_years: int = Field(ge=0, le=40)
         claims_last_3_years: int = Field(ge=0, le=10)
 
+    @router.get("/api/quotes")
+    def list_quotes(session: Session = Depends(get_session), user: User = Depends(current_user),
+                    limit: int = Query(default=100, le=200)):
+        return [_quote_out(q) for q in session.scalars(select(Quote).order_by(Quote.id.desc()).limit(limit))]
+
     @router.post("/api/quotes", status_code=status.HTTP_201_CREATED)
     def create_quote(body: QuoteBody, user: User = Depends(role("broker", "admin")),
                      session: Session = Depends(get_session)):

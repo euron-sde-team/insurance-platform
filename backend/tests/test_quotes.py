@@ -16,6 +16,20 @@ def test_login_rejects_bad_password(client):
     assert r.status_code == 401
 
 
+def test_list_quotes_returns_created_quotes(client):
+    token = login(client, BROKER)
+    assert make_quote(client, token).status_code == 201
+    assert make_quote(client, token, asset_age_years=4).status_code == 201
+    r = client.get("/api/quotes", headers=auth(token))
+    assert r.status_code == 200
+    assert len(r.json()) == 2
+    assert r.json()[0]["status"] == "draft"
+
+
+def test_list_quotes_requires_auth(client):
+    assert client.get("/api/quotes").status_code == 401
+
+
 def test_quote_rating_is_deterministic_and_explainable(client):
     token = login(client, BROKER)
     r = make_quote(client, token)
