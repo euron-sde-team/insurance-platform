@@ -99,9 +99,12 @@ await call(broker, `/api/quotes/${q.id}/submit`, "POST");
 await call(underwriter, `/api/quotes/${q.id}/decision`, "POST", { decision: "approved", reason_code: "STANDARD" });
 const policy = await call(ops, "/api/policies/issue", "POST", { quote_id: q.id });
 
-const today = new Date().toISOString().slice(0, 10);
+// Mid-term incident date derived from the issued policy (UTC vs local
+// "today" mismatches were putting the incident before the term started).
+const incident = new Date(`${policy.start_date}T12:00:00Z`);
+incident.setUTCDate(incident.getUTCDate() + 30);
 const claim = await call(intake, "/api/claims", "POST", {
-  policy_id: policy.id, incident_date: today, incident_location: "Connaught Place, New Delhi",
+  policy_id: policy.id, incident_date: incident.toISOString().slice(0, 10), incident_location: "Connaught Place, New Delhi",
   description: "Rear-ended at a traffic light; bumper and tail-lamp damaged.",
   claimant_name: "Meera Kapoor", claimed_amount_cents: 420000,
 });
