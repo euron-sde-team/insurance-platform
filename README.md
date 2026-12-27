@@ -1,10 +1,15 @@
 # ShieldSure — Motor Insurance Platform
 
+> **Built by Euron Code** — an AI coding agent that explores, tests first, and
+> ships working software end to end: backend, frontend, docs, CI, and
+> screenshots, with every gate (tests, lint, production build) verified before
+> a single commit is pushed.
+
 A complete, runnable motor insurance platform: versioned products, transparent
 rating, underwriting decisions, issuance, renewals, and a claims workflow where
 assessment, approval, and payment are separated and every step is auditable.
 
-Built tests-first: 27 backend tests and 7 frontend tests pin the rating maths,
+Built tests-first: 30 backend tests and 17 frontend tests pin the rating maths,
 snapshot freezing, settlement waterfall, delegated approval limits, and role
 gates before any UI was written.
 
@@ -55,6 +60,10 @@ policy ──▶ claim (registered) ──▶ assessed ──▶ pending_approva
 |---|---|---|
 | ![Quotes](docs/assets/screenshots/04-quotes.png) | ![Policies](docs/assets/screenshots/05-policies.png) | ![Claims](docs/assets/screenshots/06-claims.png) |
 
+| Audit trail |
+|---|
+| ![Audit trail](docs/assets/screenshots/07-audit.png) |
+
 ## Quick start
 
 ```bash
@@ -94,8 +103,8 @@ Seeded products: `MOTOR-COMP-V1` (comprehensive, $18,000 base) and
 ## Verification (tests, lint, build — all green)
 
 ```bash
-cd backend && .venv/bin/python -m pytest -q   # 27 passed
-npm test                                       # 7 passed (vitest)
+cd backend && .venv/bin/python -m pytest -q   # 30 passed
+npm test                                       # 17 passed (vitest)
 npm run lint                                    # 0 warnings, 0 errors (oxlint)
 npm run build                                   # production build
 ```
@@ -113,6 +122,7 @@ CI runs the same four checks on every push and pull request
 | Policies | `POST /api/policies/issue`, `GET /api/policies`, `GET /{id}`, `POST /{id}/renew` |
 | Claims | `POST /api/claims`, `GET /api/claims`, `GET /{id}`, `POST /{id}/assess`, `POST /{id}/approve`, `POST /{id}/payments`, `GET /{id}/history` |
 | Dashboard | `GET /api/dashboard` |
+| Audit | `GET /api/audit` (any authenticated role, newest first)
 
 ## Project layout
 
@@ -124,7 +134,7 @@ backend/app/
   domain/rating.py   rating factors, settlement waterfall, term coverage
   routers/           auth deps + all route handlers
   seed.py            demo users and product versions
-backend/tests/      27 tests across quotes, policies, claims
+backend/tests/      30 tests across quotes, policies, claims, list filters
 src/                React + TypeScript + Tailwind 4 frontend
 docs/ARCHITECTURE.md
 ```
