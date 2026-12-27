@@ -482,6 +482,23 @@ def register(router: APIRouter, get_session, bearer, current_user, role) -> None
             "timestamp": e.timestamp.isoformat(),
         } for e in events]
 
+    @router.get("/api/audit")
+    def list_audit(entity_type: str | None = None, limit: int = 50,
+                   user: User = Depends(current_user), session: Session = Depends(get_session)):
+        query = select(AuditEvent).order_by(AuditEvent.id.desc()).limit(max(1, min(limit, 500)))
+        if entity_type:
+            query = query.where(AuditEvent.entity_type == entity_type)
+        events = session.scalars(query).all()
+        actors = {u.id: u for u in session.scalars(
+            select(User).where(User.id.in_({e.actor_id for e in events}))).all()} if events else {}
+        return [{
+            "id": e.id, "entity_type": e.entity_type, "entity_id": e.entity_id,
+            "from_status": e.from_status, "to_status": e.to_status,
+            "actor": actors.get(e.actor_id).name if actors.get(e.actor_id) else f"User #{e.actor_id}",
+            "reason_code": e.reason_code, "detail": e.detail,
+            "timestamp": e.timestamp.isoformat(),
+        } for e in events]
+
     @router.get("/api/dashboard")
     def dashboard(user: User = Depends(current_user), session: Session = Depends(get_session)):
         return {
