@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { claimsApi, policiesApi } from "../api";
 import type { Claim, HistoryEvent, Policy } from "../types";
-import { canAct, filterClaims, formatDate, money, nextAction, payableOf } from "../types";
-import { BreakDown, Card, EmptyState, ErrorBanner, Field, FilterBar, MoneyStat, NextActionTag, ProgressBar, StatusChip } from "../components/ui";
+import { canAct, downloadCsv, filterClaims, formatDate, money, nextAction, payableOf, toCsv } from "../types";
+import { BreakDown, Card, EmptyState, ErrorBanner, Field, FilterBar, MoneyStat, NextActionTag, ProgressBar, Skeleton, StatusChip } from "../components/ui";
 import { Icon } from "../components/icons";
 
 const ASSESS_REASONS: Record<string, string[]> = {
@@ -30,8 +30,10 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
   const [payment, setPayment] = useState({ amount_cents: 0, reference: "" });
   const [statusFilter, setStatusFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       setError(null);
       const [c, p] = await Promise.all([claimsApi.list(), policiesApi.list()]);
@@ -40,6 +42,8 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
       setForm((f) => ({ ...f, policy_id: f.policy_id || p[0]?.id || 0 }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load claims");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -118,6 +122,15 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
   const canRegister = userRole === "intake" || userRole === "broker" || userRole === "admin";
   const filtered = filterClaims(claims, { status: statusFilter, q: query });
   const detail = selected ?? null;
+
+  const exportCsv = () =>
+    downloadCsv(
+      "shield-sure-claims.csv",
+      toCsv(
+        ["id", "reference", "policy_id", "claimant", "incident_date", "location", "claimed_cents", "payable_cents", "paid_cents", "status"],
+        filtered.map((c) => [c.id, c.reference, c.policy_id, c.claimant_name, c.incident_date, c.incident_location, c.claimed_amount_cents, payableOf(c.calculation), c.paid_cents, c.status]),
+      ),
+    );
   const remaining = detail ? Math.max(payableOf(detail.calculation) - detail.paid_cents, 0) : 0;
 
   return (
@@ -132,12 +145,17 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
             approved payable.
           </p>
         </div>
-        {canRegister && (
-          <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
-            <Icon name="plus" size={16} className="mr-1.5 inline-block" />
-            {showForm ? "Close form" : "Register claim"}
+        <div className="flex gap-2">
+          <button className="btn-ghost" onClick={exportCsv} disabled={filtered.length === 0}>
+            <Icon name="download" size={16} className="mr-1.5 inline-block" /> Export CSV
           </button>
-        )}
+          {canRegister && (
+            <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
+              <Icon name="plus" size={16} className="mr-1.5 inline-block" />
+              {showForm ? "Close form" : "Register claim"}
+            </button>
+          )}
+        </div>
       </header>
 
       <ErrorBanner message={error} />
@@ -187,7 +205,9 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
 
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="space-y-3 lg:col-span-2">
-          {claims.length === 0 ? (
+          {loading ? (
+            <Skeleton lines={4} />
+          ) : claims.length === 0 ? (
             <EmptyState title="No claims yet" hint="Register a claim against an active policy." />
           ) : filtered.length === 0 ? (
             <EmptyState title="No claims match" hint="Try a different search or status filter." />

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { productsApi, quotesApi } from "../api";
 import type { ProductVersion, Quote } from "../types";
-import { canAct, filterQuotes, money, nextAction, premiumTotal } from "../types";
-import { BreakDown, Card, EmptyState, ErrorBanner, Field, FilterBar, MoneyStat, NextActionTag, StatusChip } from "../components/ui";
+import { canAct, downloadCsv, filterQuotes, money, nextAction, premiumTotal, toCsv } from "../types";
+import { BreakDown, Card, EmptyState, ErrorBanner, Field, FilterBar, MoneyStat, NextActionTag, Skeleton, StatusChip } from "../components/ui";
 import { Icon } from "../components/icons";
 import { QUOTE_REASONS } from "./Dashboard";
 
@@ -24,8 +24,10 @@ export function QuotesPage({ userRole }: { userRole: string }) {
   const [decision, setDecision] = useState({ decision: "approved", reason_code: "STANDARD" });
   const [statusFilter, setStatusFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       setError(null);
       const [p, q] = await Promise.all([productsApi.list(), quotesApi.list()]);
@@ -34,6 +36,8 @@ export function QuotesPage({ userRole }: { userRole: string }) {
       setForm((f) => ({ ...f, product_version_code: f.product_version_code || p[0]?.version_code || "" }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load quotes");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -77,6 +81,15 @@ export function QuotesPage({ userRole }: { userRole: string }) {
 
   const canCreate = userRole === "broker" || userRole === "admin";
   const filtered = filterQuotes(quotes, { status: statusFilter, q: query });
+
+  const exportCsv = () =>
+    downloadCsv(
+      "shield-sure-quotes.csv",
+      toCsv(
+        ["id", "customer", "email", "product", "asset", "registration", "premium_cents", "status", "reason_code"],
+        filtered.map((q) => [q.id, q.customer_name, q.customer_email, q.product_version_code, q.asset_make, q.asset_registration, premiumTotal(q.premium), q.status, q.decision_reason_code]),
+      ),
+    );
   const detail = selected ?? filtered[0] ?? null;
 
   return (
@@ -90,12 +103,17 @@ export function QuotesPage({ userRole }: { userRole: string }) {
             breakdown of every factor.
           </p>
         </div>
-        {canCreate && (
-          <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
-            <Icon name="plus" size={16} className="mr-1.5 inline-block" />
-            {showForm ? "Close form" : "New quote"}
+        <div className="flex gap-2">
+          <button className="btn-ghost" onClick={exportCsv} disabled={filtered.length === 0}>
+            <Icon name="download" size={16} className="mr-1.5 inline-block" /> Export CSV
           </button>
-        )}
+          {canCreate && (
+            <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
+              <Icon name="plus" size={16} className="mr-1.5 inline-block" />
+              {showForm ? "Close form" : "New quote"}
+            </button>
+          )}
+        </div>
       </header>
 
       <ErrorBanner message={error} />
@@ -148,7 +166,9 @@ export function QuotesPage({ userRole }: { userRole: string }) {
 
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="space-y-3 lg:col-span-2">
-          {quotes.length === 0 ? (
+          {loading ? (
+            <Skeleton lines={5} />
+          ) : quotes.length === 0 ? (
             <EmptyState title="No quotes yet" hint="Create a quote to see the rating breakdown." />
           ) : filtered.length === 0 ? (
             <EmptyState title="No quotes match" hint="Try a different search or status filter." />

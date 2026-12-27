@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { policiesApi, quotesApi } from "../api";
 import type { Policy, Quote } from "../types";
-import { filterPolicies, formatDate, money, premiumTotal } from "../types";
-import { Card, EmptyState, ErrorBanner, FilterBar, MoneyStat, StatusChip } from "../components/ui";
+import { downloadCsv, filterPolicies, formatDate, money, premiumTotal, toCsv } from "../types";
+import { Card, EmptyState, ErrorBanner, FilterBar, MoneyStat, Skeleton, StatusChip } from "../components/ui";
 import { Icon } from "../components/icons";
 
 export function PoliciesPage({ userRole }: { userRole: string }) {
@@ -12,8 +12,10 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       setError(null);
       const [p, q] = await Promise.all([policiesApi.list(), quotesApi.list()]);
@@ -21,6 +23,8 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
       setQuotes(q);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load policies");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -55,15 +59,29 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
   const filtered = filterPolicies(policies, { status: statusFilter, q: query });
   const detail = selected ?? filtered[0] ?? null;
 
+  const exportCsv = () =>
+    downloadCsv(
+      "shield-sure-policies.csv",
+      toCsv(
+        ["id", "policy_number", "customer", "product", "asset", "registration", "start", "end", "premium_cents", "status"],
+        filtered.map((p) => [p.id, p.policy_number, p.customer_name, p.product_version_code, p.asset_make, p.asset_registration, p.start_date, p.end_date, premiumTotal(p.premium), p.status]),
+      ),
+    );
+
   return (
     <div className="space-y-6">
-      <header>
-        <p className="text-sm font-semibold uppercase tracking-wide text-teal">Issuance &amp; renewals</p>
-        <h1 className="font-display text-3xl font-semibold">Policies</h1>
-        <p className="mt-1 max-w-2xl text-ink-soft">
-          A policy is issued only from an approved quote, and it freezes the quote's coverage and premium snapshot. Renewal
-          creates a fresh 365-day term and expires the old policy — nothing is edited in place.
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-wide text-teal">Issuance &amp; renewals</p>
+          <h1 className="font-display text-3xl font-semibold">Policies</h1>
+          <p className="mt-1 max-w-2xl text-ink-soft">
+            A policy is issued only from an approved quote, and it freezes the quote's coverage and premium snapshot. Renewal
+            creates a fresh 365-day term and expires the old policy — nothing is edited in place.
+          </p>
+        </div>
+        <button className="btn-ghost" onClick={exportCsv} disabled={filtered.length === 0}>
+          <Icon name="download" size={16} className="mr-1.5 inline-block" /> Export CSV
+        </button>
       </header>
 
       <ErrorBanner message={error} />
@@ -101,7 +119,9 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
 
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="space-y-3 lg:col-span-2">
-          {policies.length === 0 ? (
+          {loading ? (
+            <Skeleton lines={4} />
+          ) : policies.length === 0 ? (
             <EmptyState title="No policies issued" hint={canIssue ? "Approve a quote, then issue it here." : "Policies will appear once issued."} />
           ) : filtered.length === 0 ? (
             <EmptyState title="No policies match" hint="Try a different search or status filter." />
