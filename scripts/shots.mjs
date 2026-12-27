@@ -146,6 +146,10 @@ await clickText("Claims");
 await sleep(1500);
 await shot("06-claims.png");
 
+await clickText("Audit");
+await sleep(1200);
+await shot("07-audit.png");
+
 ws.close();
 chrome.kill();
 console.log("done");
