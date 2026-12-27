@@ -1,4 +1,5 @@
 import type {
+  AuditEvent,
   Claim,
   Dashboard,
   HistoryEvent,
@@ -133,4 +134,12 @@ export const claimsApi = {
 
 export const dashboardApi = {
   get: () => api<Dashboard>("/dashboard"),
+};
+
+export const auditApi = {
+  list: (entityType?: string, limit = 100) => {
+    const qs = new URLSearchParams({ limit: String(limit) });
+    if (entityType && entityType !== "all") qs.set("entity_type", entityType);
+    return api<AuditEvent[]>(`/audit?${qs.toString()}`);
+  },
 };

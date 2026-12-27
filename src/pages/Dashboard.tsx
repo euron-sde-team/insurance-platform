@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { claimsApi, dashboardApi, policiesApi, quotesApi } from "../api";
-import type { Claim, Dashboard, Policy, Quote } from "../types";
-import { formatDate, money, nextAction, payableOf, premiumTotal } from "../types";
+import { auditApi, claimsApi, dashboardApi, policiesApi, quotesApi } from "../api";
+import type { AuditEvent, Claim, Dashboard, Policy, Quote } from "../types";
+import { formatDate, money, nextAction, payableOf, premiumTotal, prettyStatus } from "../types";
 import { Card, EmptyState, ErrorBanner, MoneyStat, StatusChip } from "../components/ui";
 import { Icon, type IconName } from "../components/icons";
 
-export type View = "dashboard" | "products" | "quotes" | "policies" | "claims";
+export type View = "dashboard" | "products" | "quotes" | "policies" | "claims" | "audit";
 
 const QUOTE_REASONS: Record<string, string[]> = {
   approved: ["STANDARD", "LOW_RISK", "ACCEPTABLE"],
@@ -18,16 +18,24 @@ export function DashboardPage({ userRole, onNavigate }: { userRole: string; onNa
   const [policies, setPolicies] = useState<Policy[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [activity, setActivity] = useState<AuditEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
       setError(null);
-      const [d, p, c, q] = await Promise.all([dashboardApi.get(), policiesApi.list(), claimsApi.list(), quotesApi.list()]);
+      const [d, p, c, q, a] = await Promise.all([
+        dashboardApi.get(),
+        policiesApi.list(),
+        claimsApi.list(),
+        quotesApi.list(),
+        auditApi.list(undefined, 6),
+      ]);
       setData(d);
       setPolicies(p);
       setClaims(c);
       setQuotes(q);
+      setActivity(a);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load dashboard");
     }
@@ -196,6 +204,33 @@ export function DashboardPage({ userRole, onNavigate }: { userRole: string; onNa
           )}
         </Card>
       </div>
+
+      <Card title="Recent activity" right={<button className="btn-ghost !py-1.5 !px-3 text-sm" onClick={() => onNavigate("audit")}>Full audit trail</button>}>
+        {activity.length === 0 ? (
+          <EmptyState title="No activity yet" hint="Decisions and state changes will appear here as the workflow moves." />
+        ) : (
+          <ul className="divide-y divide-line">
+            {activity.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
+                <span className="rounded-lg bg-teal-soft p-2 text-teal-deep">
+                  <Icon name={e.entity_type === "quote" ? "quotes" : e.entity_type === "policy" ? "policies" : "claims"} size={17} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">
+                    {prettyStatus(e.to_status)} — {e.entity_type} #{e.entity_id}
+                  </span>
+                  <span className="block truncate text-sm text-ink-soft">
+                    {e.actor} · {new Date(e.timestamp).toLocaleString("en-GB")}
+                    {e.reason_code ? ` · ${e.reason_code}` : ""}
+                    {e.detail ? ` · ${e.detail}` : ""}
+                  </span>
+                </span>
+                <StatusChip status={e.to_status} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       <Card title="How the workflow works">
         <ol className="grid gap-4 md:grid-cols-4">

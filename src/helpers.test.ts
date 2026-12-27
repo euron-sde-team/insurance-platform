@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   byNewest,
+  csvCell,
   filterClaims,
   filterPolicies,
   filterProducts,
@@ -8,6 +9,7 @@ import {
   formatDate,
   nextAction,
   prettyStatus,
+  toCsv,
 } from "./types";
 import type { Claim, Policy, ProductVersion, Quote } from "./types";
 
@@ -169,5 +171,20 @@ describe("byNewest", () => {
     const input = [quote({ id: 1 }), quote({ id: 3 }), quote({ id: 2 })];
     expect(byNewest(input).map((q) => q.id)).toEqual([3, 2, 1]);
     expect(input.map((q) => q.id)).toEqual([1, 3, 2]);
+  });
+});
+
+describe("csvCell / toCsv", () => {
+  it("leaves plain values alone and quotes commas, quotes and newlines", () => {
+    expect(csvCell("plain")).toBe("plain");
+    expect(csvCell(42)).toBe("42");
+    expect(csvCell(null)).toBe("");
+    expect(csvCell("a, b")).toBe('"a, b"');
+    expect(csvCell('say "hi"')).toBe('"say ""hi"""');
+    expect(csvCell("line1\nline2")).toBe('"line1\nline2"');
+  });
+
+  it("builds a header row plus data rows", () => {
+    expect(toCsv(["id", "name"], [[1, "Meera"], [2, "Kapoor, A."]])).toBe('id,name\n1,Meera\n2,"Kapoor, A."');
   });
 });

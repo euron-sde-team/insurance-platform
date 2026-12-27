@@ -86,6 +86,13 @@ const paths = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  audit: (
+    <>
+      <path d="M5 3h14v18H5z" />
+      <path d="M9 8h6M9 12h6M9 16h4" />
+    </>
+  ),
+  download: <path d="M12 4v11m-5-5 5 5 5-5M4 20h16" />,
 } as const;
 
 export type IconName = keyof typeof paths;

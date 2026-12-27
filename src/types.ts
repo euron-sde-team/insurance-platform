@@ -125,6 +125,37 @@ export interface Dashboard {
   claims_settled: number;
 }
 
+export interface AuditEvent {
+  id: number;
+  entity_type: string;
+  entity_id: number;
+  from_status: string;
+  to_status: string;
+  actor: string;
+  reason_code: string;
+  detail: string;
+  timestamp: string;
+}
+
+/** Escape one CSV cell: quote it when it contains a comma, quote, or newline. */
+export function csvCell(value: string | number | null | undefined): string {
+  const text = value == null ? "" : String(value);
+  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+export function toCsv(headers: string[], rows: Array<Array<string | number | null | undefined>>): string {
+  return [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
+}
+
+export function downloadCsv(filename: string, csv: string): void {
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
 /** Integer cents -> "$1,234.56". Never formats from floats. */
 export function money(cents: number): string {
   const sign = cents < 0 ? "-" : "";

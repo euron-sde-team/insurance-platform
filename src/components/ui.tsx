@@ -153,6 +153,17 @@ export function BreakDown({ lines }: { lines: string[] }) {
   );
 }
 
+/** Animated placeholder shown while a list is first loading. */
+export function Skeleton({ lines = 3 }: { lines?: number }) {
+  return (
+    <div className="space-y-3" aria-busy="true" aria-label="Loading">
+      {Array.from({ length: lines }, (_, i) => (
+        <div key={i} className={`h-5 animate-pulse rounded-full bg-slate-soft ${i % 2 ? "w-3/4" : "w-full"}`} />
+      ))}
+    </div>
+  );
+}
+
 export function MoneyStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-line bg-white px-4 py-3">

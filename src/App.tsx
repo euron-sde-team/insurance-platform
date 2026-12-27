@@ -8,6 +8,7 @@ import { ProductsPage } from "./pages/Products";
 import { QuotesPage } from "./pages/Quotes";
 import { PoliciesPage } from "./pages/Policies";
 import { ClaimsPage } from "./pages/Claims";
+import { AuditPage } from "./pages/Audit";
 
 const DEMO_ACCOUNTS: Array<[string, string]> = [
   ["Admin", "admin@demo.test"],
@@ -26,6 +27,7 @@ const NAV: Array<{ id: View; label: string; icon: IconName }> = [
   { id: "quotes", label: "Quotes", icon: "quotes" },
   { id: "policies", label: "Policies", icon: "policies" },
   { id: "claims", label: "Claims", icon: "claims" },
+  { id: "audit", label: "Audit", icon: "audit" },
 ];
 
 function LoginScreen({ onLogin }: { onLogin: (user: User, token: string) => void }) {
@@ -204,6 +206,7 @@ export default function App() {
         {view === "quotes" && <QuotesPage userRole={user.role} />}
         {view === "policies" && <PoliciesPage userRole={user.role} />}
         {view === "claims" && <ClaimsPage userRole={user.role} />}
+        {view === "audit" && <AuditPage />}
       </main>
 
       <footer className="border-t border-line py-6">
