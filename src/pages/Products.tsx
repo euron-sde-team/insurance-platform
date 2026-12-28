@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { productsApi } from "../api";
 import type { ProductVersion } from "../types";
 import { filterProducts, formatDate, money } from "../types";
-import { BreakDown, Card, EmptyState, ErrorBanner, Field, StatusChip } from "../components/ui";
+import { BreakDown, Card, EmptyState, ErrorBanner, Field, PageHeader, StatusChip } from "../components/ui";
 import { Icon } from "../components/icons";
 
 const DEMO_EXCLUSIONS = ["Flood damage", "Driving under influence", "Commercial use"];
@@ -51,11 +51,10 @@ export function ProductsPage({ userRole }: { userRole: string }) {
     }
   };
 
-  const savePatch = async () => {
-    if (!editing) return;
+  const savePatch = async (versionCode: string) => {
     try {
       setError(null);
-      await productsApi.patch(editing.version_code, patch);
+      await productsApi.patch(versionCode, patch);
       setEditing(null);
       await load();
     } catch (e) {
@@ -68,22 +67,19 @@ export function ProductsPage({ userRole }: { userRole: string }) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-teal">Product catalogue</p>
-          <h1 className="font-display text-3xl font-semibold">Versioned motor products</h1>
-          <p className="mt-1 max-w-2xl text-ink-soft">
-            Every version is immutable in practice: quotes and policies snapshot coverage and premium at the moment they are
-            created, so editing a version never rewrites history.
-          </p>
-        </div>
-        {isAdmin && (
-          <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
-            <Icon name="plus" size={16} className="mr-1.5 inline-block" />
-            {showForm ? "Close form" : "New version"}
-          </button>
-        )}
-      </header>
+      <PageHeader
+        eyebrow="Product catalogue"
+        title="Versioned motor products"
+        lede="Every version is immutable in practice: quotes and policies snapshot coverage and premium at the moment they are created, so editing a version never rewrites history."
+        action={
+          isAdmin && (
+            <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
+              <Icon name="plus" size={16} className="mr-1.5 inline-block" />
+              {showForm ? "Close form" : "New version"}
+            </button>
+          )
+        }
+      />
 
       <ErrorBanner message={error} />
 
@@ -220,7 +216,7 @@ export function ProductsPage({ userRole }: { userRole: string }) {
             </Field>
           </div>
           <div className="mt-4 flex gap-3">
-            <button className="btn-primary" onClick={() => void savePatch()}>Save changes</button>
+            <button className="btn-primary" onClick={() => void savePatch(editing.version_code)}>Save changes</button>
             <button className="btn-ghost" onClick={() => setEditing(null)}>Cancel</button>
           </div>
         </Card>

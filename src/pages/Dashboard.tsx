@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { auditApi, claimsApi, dashboardApi, policiesApi, quotesApi } from "../api";
 import type { AuditEvent, Claim, Dashboard, Policy, Quote } from "../types";
 import { formatDate, money, nextAction, payableOf, premiumTotal, prettyStatus } from "../types";
-import { Card, EmptyState, ErrorBanner, MoneyStat, StatusChip } from "../components/ui";
+import { Card, EmptyState, ErrorBanner, MoneyStat, PageHeader, StatusChip } from "../components/ui";
 import { Icon, type IconName } from "../components/icons";
 
 export type View = "dashboard" | "products" | "quotes" | "policies" | "claims" | "audit";
@@ -92,19 +92,16 @@ export function DashboardPage({ userRole, onNavigate }: { userRole: string; onNa
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-teal">Operations overview</p>
-          <h1 className="font-display text-3xl font-semibold">Good day. Here is where things stand.</h1>
-          <p className="mt-1 max-w-2xl text-ink-soft">
-            Every quote, policy and claim moves through a checked workflow. What you can do next depends on your role — the
-            server enforces it, this page just makes it obvious.
-          </p>
-        </div>
-        <button className="btn-ghost" onClick={() => void refresh()}>
-          <Icon name="refresh" size={16} className="mr-1.5 inline-block" /> Refresh
-        </button>
-      </header>
+      <PageHeader
+        eyebrow="Operations overview"
+        title="Good day. Here is where things stand."
+        lede="Every quote, policy and claim moves through a checked workflow. What you can do next depends on your role — the server enforces it, this page just makes it obvious."
+        action={
+          <button className="btn-ghost" onClick={() => void refresh()}>
+            <Icon name="refresh" size={16} className="mr-1.5 inline-block" /> Refresh
+          </button>
+        }
+      />
 
       <ErrorBanner message={error} />
 

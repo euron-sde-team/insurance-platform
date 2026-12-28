@@ -5,14 +5,40 @@
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const API = "http://127.0.0.1:8011";
-const BASE = "http://127.0.0.1:5174/";
-const CDP = 9374;
-const OUT = "/Users/aashishjha/Desktop/Euron-code-projects/insurance-platform/docs/assets/screenshots/";
+// Configurable via env so this runs on any machine with a Chrome/Chromium
+// install. Defaults: backend on :8011, frontend on :5174, output into this
+// repo's docs/assets/screenshots/.
+const API = process.env.API_URL ?? "http://127.0.0.1:8011";
+// Use "localhost", not 127.0.0.1: Vite may bind IPv6 (::1) only.
+const BASE = process.env.FRONTEND_URL ?? "http://localhost:5174/";
+const CDP = Number(process.env.CDP_PORT ?? 9374);
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+const OUT = process.env.SHOTS_OUT ?? join(ROOT, "docs", "assets", "screenshots");
 await mkdir(OUT, { recursive: true });
 
-const BIN = "/Users/aashishjha/Library/Caches/ms-playwright/chromium-1260/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
+const CANDIDATES = process.env.CHROME_BIN ? [process.env.CHROME_BIN] : [
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/Applications/Chromium.app/Contents/MacOS/Chromium",
+  "/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+  "/usr/bin/google-chrome",
+  "/usr/bin/google-chrome-stable",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+  `${process.env.HOME}/.cache/ms-playwright/chromium-1260/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`,
+];
+const { access } = await import("node:fs/promises");
+const BIN = CANDIDATES.find((p) => p && p !== "undefined" && p !== "null")
+  ? (await Promise.all(CANDIDATES.map(async (p) => {
+      try { await access(p); return p; } catch { return null; }
+    }))).find(Boolean)
+  : null;
+if (!BIN) {
+  console.error("No Chrome/Chromium found. Set CHROME_BIN to a Chrome binary and re-run.");
+  process.exit(1);
+}
 const chrome = spawn(BIN, [
   `--remote-debugging-port=${CDP}`,
   `--user-data-dir=/tmp/ins-shots-${Date.now()}`,
@@ -53,7 +79,7 @@ const ev = async (expression) => {
 };
 const shot = async (name) => {
   const r = await send("Page.captureScreenshot", { format: "png" });
-  await writeFile(OUT + name, Buffer.from(r.result.data, "base64"));
+  await writeFile(join(OUT, name), Buffer.from(r.result.data, "base64"));
   console.log("saved", name);
 };
 const clickText = async (text, tag = "button") => ev(`

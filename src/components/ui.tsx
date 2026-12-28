@@ -2,11 +2,17 @@ import type { ReactNode } from "react";
 import { prettyStatus, statusTone, type Tone } from "../types";
 import { Icon, type IconName } from "./icons";
 
-export function Logo({ size = 34 }: { size?: number }) {
+export function Logo({ size = 34, light = false }: { size?: number; light?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
-        <rect x="2" y="2" width="36" height="36" rx="10" fill="#0e7c6b" />
+        <defs>
+          <linearGradient id="ss-mark" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#10b981" />
+            <stop offset="1" stopColor="#0b7c63" />
+          </linearGradient>
+        </defs>
+        <rect x="2" y="2" width="36" height="36" rx="10" fill="url(#ss-mark)" />
         <path
           d="M12 22.5 18 16l3.5 3.5L28 13"
           fill="none"
@@ -16,9 +22,9 @@ export function Logo({ size = 34 }: { size?: number }) {
           strokeLinejoin="round"
         />
         <path d="M22.5 13.5H28v5.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M12 27h16" stroke="#7fd6c4" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M12 27h16" stroke="#a7f3d0" strokeWidth="2.4" strokeLinecap="round" />
       </svg>
-      <span className="font-display text-xl font-semibold tracking-tight">ShieldSure</span>
+      <span className={`font-display text-xl font-semibold tracking-tight ${light ? "text-white" : "text-ink"}`}>ShieldSure</span>
     </span>
   );
 }
@@ -26,6 +32,30 @@ export function Logo({ size = 34 }: { size?: number }) {
 export function StatusChip({ status }: { status: string }) {
   const tone: Tone = statusTone(status);
   return <span className={`chip chip-${tone}`}>{prettyStatus(status)}</span>;
+}
+
+/** Consistent enterprise page heading: eyebrow, title, lede and actions. */
+export function PageHeader({
+  eyebrow,
+  title,
+  lede,
+  action,
+}: {
+  eyebrow: string;
+  title: string;
+  lede?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <p className="text-xs font-bold uppercase tracking-[0.12em] text-teal">{eyebrow}</p>
+        <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink">{title}</h1>
+        {lede && <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-ink-soft">{lede}</p>}
+      </div>
+      {action}
+    </header>
+  );
 }
 
 /** Search box + status chips + result count, shared by every list workspace. */
@@ -101,10 +131,10 @@ export function NextActionTag({ icon, label }: { icon: IconName; label: string }
 
 export function Card({ title, children, right }: { title?: string; children: ReactNode; right?: ReactNode }) {
   return (
-    <section className="card p-5">
+    <section className="card p-5 sm:p-6">
       {title && (
-        <header className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-semibold">{title}</h2>
+        <header className="mb-4 flex items-center justify-between gap-3 border-b border-line/70 pb-3.5">
+          <h2 className="font-display text-lg font-semibold tracking-tight">{title}</h2>
           {right}
         </header>
       )}
@@ -122,11 +152,14 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-export function EmptyState({ title, hint }: { title: string; hint?: string }) {
+export function EmptyState({ title, hint, icon = "policies" }: { title: string; hint?: string; icon?: IconName }) {
   return (
-    <div className="rounded-xl border border-dashed border-line bg-white/60 px-4 py-10 text-center">
+    <div className="flex flex-col items-center rounded-xl border border-dashed border-line-strong bg-paper/60 px-4 py-10 text-center">
+      <span className="mb-3 rounded-xl bg-teal-soft p-2.5 text-teal-deep">
+        <Icon name={icon} size={20} />
+      </span>
       <p className="font-semibold">{title}</p>
-      {hint && <p className="mt-1 text-sm text-ink-soft">{hint}</p>}
+      {hint && <p className="mt-1 max-w-sm text-sm text-ink-soft">{hint}</p>}
     </div>
   );
 }

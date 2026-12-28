@@ -42,7 +42,7 @@ product versions (idempotently) on startup.
   - `PolicyTerm.covers()` — incident-date-within-term check.
 - **`routers/deps.py`** — `make_auth(database_url)` closes over the DB URL and
   returns `get_session`, `bearer`, `current_user`, and the `role()` guard.
-- **`routers/insurance.py`** — all 20 route handlers plus `REASON_CODES`
+- **`routers/insurance.py`** — all 22 route handlers plus `REASON_CODES`
   (the single source of truth for decision/recommendation reason pairs) and
   the `audit()` helper that appends `AuditEvent` rows on every state change.
 
@@ -80,23 +80,32 @@ claim's events in order.
   and `canAct` (a client-side mirror of the server's workflow gates, used to
   hide actions the current role cannot perform).
 - **`src/pages/`** — one page per workspace: `Dashboard`, `Products`,
-  `Quotes`, `Policies`, `Claims`. `App.tsx` owns the login screen and the
-  role-aware shell (sticky header, nav, user menu).
-- **`src/components/ui.tsx`** — `Logo`, `StatusChip`, `Card`, `Field`,
-  `EmptyState`, `ErrorBanner`, `BreakDown`, `MoneyStat`.
-- **Design** — warm paper/ink palette with Fraunces display type, teal
-  accent, and the ShieldSure mark (inline SVG, also used as the favicon).
+  `Quotes`, `Policies`, `Claims`, `Audit`. `App.tsx` owns the login screen
+  and the role-aware shell (navy sidebar, nav, user profile).
+- **`src/components/ui.tsx`** — `Logo`, `PageHeader`, `Card`, `StatusChip`,
+  `Field`, `EmptyState`, `ErrorBanner`, `BreakDown`, `MoneyStat`, `Skeleton`.
+- **Design** — navy sidebar shell (`#0b1622` / `#101f30` / `#16324d`) on a
+  cool-grey content surface, Fraunces display type, teal accent, and the
+  ShieldSure mark (inline SVG, also used as the favicon). All tokens live in
+  `src/index.css` as Tailwind 4 `@theme` custom properties.
 
 ## Testing
 
-- Backend: `backend/tests/` — 27 pytest tests (TestClient, temp-file SQLite
-  per test). Written first: rating determinism and factors, snapshot freezing
-  against later product edits, issuance rules and unique policy numbers,
-  renewal, coverage-window 422s, settlement caps/deductibles, partial and
-  reject flows, delegated-limit 403, payment ceiling 422, duplicate flagging,
-  self-approval 403, and audit history.
-- Frontend: `src/types.test.ts` — 7 vitest tests for money formatting,
-  premium/payable helpers, status tones, and workflow gates.
+- Backend: `backend/tests/` — 66 pytest tests (TestClient, temp-file SQLite
+  per test), 100% coverage enforced with `--cov-fail-under=100`. Written
+  first: rating determinism and factors, snapshot freezing against later
+  product edits, issuance rules and unique policy numbers, renewal,
+  coverage-window 422s, settlement caps/deductibles, partial and reject
+  flows, delegated-limit 403, payment ceiling 422, duplicate flagging,
+  self-approval 403, and audit history. `test_coverage.py` pins the remaining
+  branches: auth edge cases, unknown-record 404s, duplicate-version 409s, and
+  error paths.
+- Frontend: 145 vitest tests across `src/types.test.ts`, `src/api.test.ts`,
+  `src/components/ui.test.tsx`, `src/App.test.tsx`, and one suite per page —
+  money formatting, premium/payable helpers, status tones, workflow gates
+  (`canAct`), and every page's loading, empty, error, and action flows.
+  Coverage thresholds are 100% for lines, branches, functions, and
+  statements (`vite.config.ts`, `npm run test:coverage`).
 
 CI (`.github/workflows/ci.yml`) runs backend tests, frontend tests, oxlint,
 and the production build on every push and pull request.

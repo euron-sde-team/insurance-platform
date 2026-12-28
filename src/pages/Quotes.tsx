@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { productsApi, quotesApi } from "../api";
 import type { ProductVersion, Quote } from "../types";
 import { canAct, downloadCsv, filterQuotes, money, nextAction, premiumTotal, toCsv } from "../types";
-import { BreakDown, Card, EmptyState, ErrorBanner, Field, FilterBar, MoneyStat, NextActionTag, Skeleton, StatusChip } from "../components/ui";
+import { BreakDown, Card, EmptyState, ErrorBanner, Field, FilterBar, MoneyStat, NextActionTag, PageHeader, Skeleton, StatusChip } from "../components/ui";
 import { Icon } from "../components/icons";
 import { QUOTE_REASONS } from "./Dashboard";
 
@@ -94,27 +94,24 @@ export function QuotesPage({ userRole }: { userRole: string }) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-teal">Quoting &amp; underwriting</p>
-          <h1 className="font-display text-3xl font-semibold">Quotes</h1>
-          <p className="mt-1 max-w-2xl text-ink-soft">
-            Rating is deterministic: same inputs and product version always produce the same premium, with a written
-            breakdown of every factor.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button className="btn-ghost" onClick={exportCsv} disabled={filtered.length === 0}>
-            <Icon name="download" size={16} className="mr-1.5 inline-block" /> Export CSV
-          </button>
-          {canCreate && (
-            <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
-              <Icon name="plus" size={16} className="mr-1.5 inline-block" />
-              {showForm ? "Close form" : "New quote"}
+      <PageHeader
+        eyebrow="Quoting & underwriting"
+        title="Quotes"
+        lede="Rating is deterministic: same inputs and product version always produce the same premium, with a written breakdown of every factor."
+        action={
+          <div className="flex gap-2">
+            <button className="btn-ghost" onClick={exportCsv} disabled={filtered.length === 0}>
+              <Icon name="download" size={16} className="mr-1.5 inline-block" /> Export CSV
             </button>
-          )}
-        </div>
-      </header>
+            {canCreate && (
+              <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
+                <Icon name="plus" size={16} className="mr-1.5 inline-block" />
+                {showForm ? "Close form" : "New quote"}
+              </button>
+            )}
+          </div>
+        }
+      />
 
       <ErrorBanner message={error} />
 

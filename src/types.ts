@@ -166,11 +166,11 @@ export function money(cents: number): string {
 }
 
 export function premiumTotal(premium: Partial<Premium> | null | undefined): number {
-  return premium?.total_cents ?? 0;
+  return premium ? premium.total_cents ?? 0 : 0;
 }
 
 export function payableOf(calc: Partial<ClaimCalculation> | null | undefined): number {
-  return calc?.net_payable_cents ?? 0;
+  return calc ? calc.net_payable_cents ?? 0 : 0;
 }
 
 /** "2026-01-05" -> "5 Jan 2026". Empty/invalid input passes through as "". */
@@ -280,6 +280,7 @@ export function canAct(role: string, entity: "quote" | "policy" | "claim", statu
     if (action === "assess") return (r === "assessor" || r === "admin") && status === "registered";
     if (action === "approve") return (r === "approver" || r === "admin") && status === "pending_approval";
     if (action === "pay") return (r === "approver" || r === "admin") && (status === "approved" || status === "settled");
+    return false;
   }
   return false;
 }

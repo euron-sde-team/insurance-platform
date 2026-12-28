@@ -2,9 +2,14 @@ node_modules/
 dist/
 .env
 *.log
+.coverage
+coverage/
+htmlcov/
+data/
 
 # Python / backend
-backend/.venv/
+backend/.venv*/
+backend/.coverage
 backend/data/
 backend/__pycache__/
 backend/**/__pycache__/

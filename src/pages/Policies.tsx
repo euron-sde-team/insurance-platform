@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { policiesApi, quotesApi } from "../api";
 import type { Policy, Quote } from "../types";
 import { downloadCsv, filterPolicies, formatDate, money, premiumTotal, toCsv } from "../types";
-import { Card, EmptyState, ErrorBanner, FilterBar, MoneyStat, Skeleton, StatusChip } from "../components/ui";
+import { Card, EmptyState, ErrorBanner, FilterBar, MoneyStat, PageHeader, Skeleton, StatusChip } from "../components/ui";
 import { Icon } from "../components/icons";
 
 export function PoliciesPage({ userRole }: { userRole: string }) {
@@ -70,19 +70,16 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-teal">Issuance &amp; renewals</p>
-          <h1 className="font-display text-3xl font-semibold">Policies</h1>
-          <p className="mt-1 max-w-2xl text-ink-soft">
-            A policy is issued only from an approved quote, and it freezes the quote's coverage and premium snapshot. Renewal
-            creates a fresh 365-day term and expires the old policy — nothing is edited in place.
-          </p>
-        </div>
-        <button className="btn-ghost" onClick={exportCsv} disabled={filtered.length === 0}>
-          <Icon name="download" size={16} className="mr-1.5 inline-block" /> Export CSV
-        </button>
-      </header>
+      <PageHeader
+        eyebrow="Issuance & renewals"
+        title="Policies"
+        lede="A policy is issued only from an approved quote, and it freezes the quote's coverage and premium snapshot. Renewal creates a fresh 365-day term and expires the old policy — nothing is edited in place."
+        action={
+          <button className="btn-ghost" onClick={exportCsv} disabled={filtered.length === 0}>
+            <Icon name="download" size={16} className="mr-1.5 inline-block" /> Export CSV
+          </button>
+        }
+      />
 
       <ErrorBanner message={error} />
 
@@ -122,7 +119,7 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
           {loading ? (
             <Skeleton lines={4} />
           ) : policies.length === 0 ? (
-            <EmptyState title="No policies issued" hint={canIssue ? "Approve a quote, then issue it here." : "Policies will appear once issued."} />
+            <EmptyState title="No policies issued" hint="Approve a quote, then issue it here." />
           ) : filtered.length === 0 ? (
             <EmptyState title="No policies match" hint="Try a different search or status filter." />
           ) : (

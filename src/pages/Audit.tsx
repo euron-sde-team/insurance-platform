@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { auditApi } from "../api";
 import type { AuditEvent } from "../types";
 import { downloadCsv, toCsv } from "../types";
-import { Card, EmptyState, ErrorBanner, FilterBar, Skeleton, StatusChip } from "../components/ui";
+import { Card, EmptyState, ErrorBanner, FilterBar, PageHeader, Skeleton, StatusChip } from "../components/ui";
 import { Icon } from "../components/icons";
 
 const ENTITY_TYPES = ["all", "quote", "policy", "claim"];
@@ -51,23 +51,21 @@ export function AuditPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-teal">Compliance</p>
-          <h1 className="font-display text-3xl font-semibold">Audit trail</h1>
-          <p className="mt-1 max-w-2xl text-ink-soft">
-            Every material transition across quotes, policies and claims — who did it, what changed, and why. Newest first.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button className="btn-ghost" onClick={() => void refresh()}>
-            <Icon name="refresh" size={16} className="mr-1.5 inline-block" /> Refresh
-          </button>
-          <button className="btn-ghost" onClick={exportCsv} disabled={shown.length === 0}>
-            <Icon name="download" size={16} className="mr-1.5 inline-block" /> Export CSV
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow="Compliance"
+        title="Audit trail"
+        lede="Every material transition across quotes, policies and claims — who did it, what changed, and why. Newest first."
+        action={
+          <div className="flex gap-2">
+            <button className="btn-ghost" onClick={() => void refresh()}>
+              <Icon name="refresh" size={16} className="mr-1.5 inline-block" /> Refresh
+            </button>
+            <button className="btn-ghost" onClick={exportCsv} disabled={shown.length === 0}>
+              <Icon name="download" size={16} className="mr-1.5 inline-block" /> Export CSV
+            </button>
+          </div>
+        }
+      />
 
       <ErrorBanner message={error} />
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { claimsApi, policiesApi } from "../api";
 import type { Claim, HistoryEvent, Policy } from "../types";
 import { canAct, downloadCsv, filterClaims, formatDate, money, nextAction, payableOf, toCsv } from "../types";
-import { BreakDown, Card, EmptyState, ErrorBanner, Field, FilterBar, MoneyStat, NextActionTag, ProgressBar, Skeleton, StatusChip } from "../components/ui";
+import { BreakDown, Card, EmptyState, ErrorBanner, Field, FilterBar, MoneyStat, NextActionTag, PageHeader, ProgressBar, Skeleton, StatusChip } from "../components/ui";
 import { Icon } from "../components/icons";
 
 const ASSESS_REASONS: Record<string, string[]> = {
@@ -82,38 +82,35 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
     }
   };
 
-  const doAssess = async () => {
-    if (!selected) return;
+  const doAssess = async (id: number) => {
     try {
       setError(null);
-      await claimsApi.assess(selected.id, assess.assessed_amount_cents, assess.recommendation, assess.reason_code);
+      await claimsApi.assess(id, assess.assessed_amount_cents, assess.recommendation, assess.reason_code);
       await load();
-      await loadDetail(selected.id);
+      await loadDetail(id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to assess claim");
     }
   };
 
-  const doApprove = async () => {
-    if (!selected) return;
+  const doApprove = async (id: number) => {
     try {
       setError(null);
-      await claimsApi.approve(selected.id);
+      await claimsApi.approve(id);
       await load();
-      await loadDetail(selected.id);
+      await loadDetail(id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to approve claim");
     }
   };
 
-  const doPay = async () => {
-    if (!selected) return;
+  const doPay = async (id: number) => {
     try {
       setError(null);
-      await claimsApi.pay(selected.id, payment.amount_cents, payment.reference);
+      await claimsApi.pay(id, payment.amount_cents, payment.reference);
       setPayment({ amount_cents: 0, reference: "" });
       await load();
-      await loadDetail(selected.id);
+      await loadDetail(id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to record payment");
     }
@@ -135,28 +132,24 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-teal">Claims handling</p>
-          <h1 className="font-display text-3xl font-semibold">Claims workspace</h1>
-          <p className="mt-1 max-w-2xl text-ink-soft">
-            Registration checks the incident date against the policy term. Assessment applies the OD limit, then the
-            deductible, and shows its working. Approval is separated from assessment, and payment can never exceed the
-            approved payable.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button className="btn-ghost" onClick={exportCsv} disabled={filtered.length === 0}>
-            <Icon name="download" size={16} className="mr-1.5 inline-block" /> Export CSV
-          </button>
-          {canRegister && (
-            <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
-              <Icon name="plus" size={16} className="mr-1.5 inline-block" />
-              {showForm ? "Close form" : "Register claim"}
+      <PageHeader
+        eyebrow="Claims handling"
+        title="Claims workspace"
+        lede="Registration checks the incident date against the policy term. Assessment applies the OD limit, then the deductible, and shows its working. Approval is separated from assessment, and payment can never exceed the approved payable."
+        action={
+          <div className="flex gap-2">
+            <button className="btn-ghost" onClick={exportCsv} disabled={filtered.length === 0}>
+              <Icon name="download" size={16} className="mr-1.5 inline-block" /> Export CSV
             </button>
-          )}
-        </div>
-      </header>
+            {canRegister && (
+              <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
+                <Icon name="plus" size={16} className="mr-1.5 inline-block" />
+                {showForm ? "Close form" : "Register claim"}
+              </button>
+            )}
+          </div>
+        }
+      />
 
       <ErrorBanner message={error} />
 
@@ -294,7 +287,7 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
                           </select>
                         </Field>
                       </div>
-                      <button className="btn-primary mt-3" onClick={() => void doAssess()}>Record assessment</button>
+                      <button className="btn-primary mt-3" onClick={() => void doAssess(detail.id)}>Record assessment</button>
                     </div>
                   )}
 
@@ -304,7 +297,7 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
                       <p className="mt-1 text-sm text-ink-soft">
                         Approval is checked against your delegated limit, and the assessor cannot approve their own recommendation.
                       </p>
-                      <button className="btn-primary mt-3" onClick={() => void doApprove()}>Approve</button>
+                      <button className="btn-primary mt-3" onClick={() => void doApprove(detail.id)}>Approve</button>
                     </div>
                   )}
 
@@ -319,7 +312,7 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
                           <input className="input" value={payment.reference} onChange={(e) => setPayment({ ...payment, reference: e.target.value })} placeholder="PAY-2026-001" />
                         </Field>
                       </div>
-                      <button className="btn-primary mt-3" disabled={!payment.reference || payment.amount_cents <= 0} onClick={() => void doPay()}>
+                      <button className="btn-primary mt-3" disabled={!payment.reference || payment.amount_cents <= 0} onClick={() => void doPay(detail.id)}>
                         Record payment
                       </button>
                     </div>
