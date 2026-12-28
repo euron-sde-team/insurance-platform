@@ -8,7 +8,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/euron-sde-team/insurance-platform/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/euron-sde-team/insurance-platform/actions/workflows/ci.yml/badge.svg" /></a>
   <img alt="Tests passing" src="https://img.shields.io/badge/tests-passing-brightgreen" />
   <img alt="Backend coverage 100%" src="https://img.shields.io/badge/backend%20coverage-100%25-brightgreen" />
   <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-blue" />
@@ -26,7 +25,7 @@
 </p>
 
 > **Built by Euron Code** — an AI coding agent that explores, tests first, and
-> ships working software end to end: backend, frontend, docs, CI, and
+> ships working software end to end: backend, frontend, docs, and
 > screenshots, with every gate (tests, lint, production build) verified before
 > a single commit is pushed.
 
@@ -310,8 +309,7 @@ Tests always use their own temp-file database and never touch this path.
 
 **All test cases pass.** The backend suite runs at **100% coverage**
 (`--cov-fail-under=100`); the frontend suite runs at 100% thresholds for
-lines, branches, functions, and statements. CI enforces all of it on every
-push and pull request.
+lines, branches, functions, and statements.
 
 ```bash
 # Backend — 66 tests, 100% coverage
@@ -326,10 +324,6 @@ npm test                     # plain vitest run
 npm run lint                 # 0 warnings, 0 errors (oxlint)
 npm run build                # tsc -b && vite build
 ```
-
-CI (`.github/workflows/ci.yml`) runs the same four checks — backend tests,
-frontend tests, lint, and the production build — on every push and pull
-request.
 
 ### What the tests pin down
 
@@ -401,7 +395,6 @@ decision, assessment, and rejection flows.
 │   ├── ARCHITECTURE.md        full architecture write-up
 │   └── assets/screenshots/    7 screenshots (1280 × 813)
 ├── scripts/shots.mjs          screenshot capture via Chrome DevTools Protocol
-├── .github/workflows/ci.yml   backend tests, frontend tests, lint, build
 ├── docker-compose.yml
 └── Dockerfile                 frontend (vite preview, /api proxy retained)
 ```

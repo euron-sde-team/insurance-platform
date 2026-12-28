@@ -106,6 +106,3 @@ claim's events in order.
   (`canAct`), and every page's loading, empty, error, and action flows.
   Coverage thresholds are 100% for lines, branches, functions, and
   statements (`vite.config.ts`, `npm run test:coverage`).
-
-CI (`.github/workflows/ci.yml`) runs backend tests, frontend tests, oxlint,
-and the production build on every push and pull request.
