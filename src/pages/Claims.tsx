@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { claimsApi, policiesApi } from "../api";
 import type { Claim, HistoryEvent, Policy } from "../types";
 import { canAct, downloadCsv, filterClaims, formatDate, money, nextAction, payableOf, toCsv } from "../types";
 import { BreakDown, Card, EmptyState, ErrorBanner, Field, FilterBar, MoneyStat, NextActionTag, PageHeader, ProgressBar, Skeleton, StatusChip } from "../components/ui";
 import { Icon } from "../components/icons";
+import { useBusy } from "../useBusy";
 
 const ASSESS_REASONS: Record<string, string[]> = {
   approve: ["STANDARD", "LOW_RISK", "VERIFIED", "COVERED"],
@@ -31,6 +32,8 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [detailBusy, setDetailBusy] = useState(false);
+  const { busy, run } = useBusy();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -48,12 +51,15 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
   }, []);
 
   const loadDetail = useCallback(async (id: number) => {
+    setDetailBusy(true);
     try {
       const [claim, events] = await Promise.all([claimsApi.get(id), claimsApi.history(id)]);
       setSelected(claim);
       setHistory(events);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load claim");
+    } finally {
+      setDetailBusy(false);
     }
   }, []);
 
@@ -62,59 +68,64 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
   }, [load]);
 
   // Auto-open the first claim so the detail pane is never a dead end on arrival.
+  // Mutations call loadDetail themselves, so this only fires on first arrival.
+  const openedRef = useRef(false);
   useEffect(() => {
-    if (!selected && claims.length > 0) void loadDetail(claims[0].id);
-  }, [claims, selected, loadDetail]);
-
-  useEffect(() => {
-    if (selected) void loadDetail(selected.id);
-  }, [selected?.id, loadDetail]);
-
-  const create = async () => {
-    try {
-      setError(null);
-      const claim = await claimsApi.create(form);
-      setShowForm(false);
-      await load();
-      await loadDetail(claim.id);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to register claim");
+    if (!openedRef.current && claims.length > 0) {
+      openedRef.current = true;
+      void loadDetail(claims[0].id);
     }
-  };
+  }, [claims, loadDetail]);
 
-  const doAssess = async (id: number) => {
-    try {
-      setError(null);
-      await claimsApi.assess(id, assess.assessed_amount_cents, assess.recommendation, assess.reason_code);
-      await load();
-      await loadDetail(id);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to assess claim");
-    }
-  };
+  const create = () =>
+    run(async () => {
+      try {
+        setError(null);
+        const claim = await claimsApi.create(form);
+        setShowForm(false);
+        await load();
+        await loadDetail(claim.id);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to register claim");
+      }
+    });
 
-  const doApprove = async (id: number) => {
-    try {
-      setError(null);
-      await claimsApi.approve(id);
-      await load();
-      await loadDetail(id);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to approve claim");
-    }
-  };
+  const doAssess = (id: number) =>
+    run(async () => {
+      try {
+        setError(null);
+        await claimsApi.assess(id, assess.assessed_amount_cents, assess.recommendation, assess.reason_code);
+        await load();
+        await loadDetail(id);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to assess claim");
+      }
+    });
 
-  const doPay = async (id: number) => {
-    try {
-      setError(null);
-      await claimsApi.pay(id, payment.amount_cents, payment.reference);
-      setPayment({ amount_cents: 0, reference: "" });
-      await load();
-      await loadDetail(id);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to record payment");
-    }
-  };
+  const doApprove = (id: number) =>
+    run(async () => {
+      try {
+        setError(null);
+        await claimsApi.approve(id);
+        await load();
+        await loadDetail(id);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to approve claim");
+      }
+    });
+
+  const doPay = (id: number) =>
+    run(async () => {
+      try {
+        setError(null);
+        await claimsApi.pay(id, payment.amount_cents, payment.reference);
+        setPayment({ amount_cents: 0, reference: "" });
+        await load();
+        await loadDetail(id);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to record payment");
+      }
+    });
 
   const canRegister = userRole === "intake" || userRole === "broker" || userRole === "admin";
   const filtered = filterClaims(claims, { status: statusFilter, q: query });
@@ -151,7 +162,7 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
         }
       />
 
-      <ErrorBanner message={error} />
+      <ErrorBanner message={error} onRetry={() => void load()} />
 
       <FilterBar
         query={query}
@@ -166,6 +177,12 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
 
       {showForm && canRegister && (
         <Card title="Register a claim">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void create();
+            }}
+          >
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Policy">
               <select className="input" value={form.policy_id} onChange={(e) => setForm({ ...form, policy_id: Number(e.target.value) })}>
@@ -190,9 +207,10 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
               <input className="input" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="At least 10 characters" />
             </Field>
           </div>
-          <button className="btn-primary mt-4" disabled={!form.policy_id || form.description.length < 10 || form.claimed_amount_cents <= 0} onClick={() => void create()}>
-            Register claim
+          <button type="submit" className="btn-primary mt-4" disabled={busy || !form.policy_id || form.description.length < 10 || form.claimed_amount_cents <= 0}>
+            {busy ? "Registering…" : "Register claim"}
           </button>
+          </form>
         </Card>
       )}
 
@@ -208,8 +226,9 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
             filtered.map((c) => (
               <button
                 key={c.id}
-                onClick={() => void loadDetail(c.id)}
-                className={`card w-full p-4 text-left transition hover:border-teal/60 ${detail?.id === c.id ? "border-teal ring-2 ring-teal/15" : ""}`}
+                disabled={detailBusy}
+              onClick={() => void loadDetail(c.id)}
+                className={`card w-full p-4 text-left transition hover:border-teal/60 disabled:opacity-60 ${detail?.id === c.id ? "border-teal ring-2 ring-teal/15" : ""}`}
               >
                 <div className="flex items-center justify-between gap-3">
                   <p className="font-semibold">{c.reference}</p>
@@ -287,7 +306,7 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
                           </select>
                         </Field>
                       </div>
-                      <button className="btn-primary mt-3" onClick={() => void doAssess(detail.id)}>Record assessment</button>
+                      <button className="btn-primary mt-3" disabled={busy} onClick={() => void doAssess(detail.id)}>{busy ? "Assessing…" : "Record assessment"}</button>
                     </div>
                   )}
 
@@ -297,7 +316,7 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
                       <p className="mt-1 text-sm text-ink-soft">
                         Approval is checked against your delegated limit, and the assessor cannot approve their own recommendation.
                       </p>
-                      <button className="btn-primary mt-3" onClick={() => void doApprove(detail.id)}>Approve</button>
+                      <button className="btn-primary mt-3" disabled={busy} onClick={() => void doApprove(detail.id)}>{busy ? "Approving…" : "Approve"}</button>
                     </div>
                   )}
 
@@ -312,8 +331,8 @@ export function ClaimsPage({ userRole }: { userRole: string }) {
                           <input className="input" value={payment.reference} onChange={(e) => setPayment({ ...payment, reference: e.target.value })} placeholder="PAY-2026-001" />
                         </Field>
                       </div>
-                      <button className="btn-primary mt-3" disabled={!payment.reference || payment.amount_cents <= 0} onClick={() => void doPay(detail.id)}>
-                        Record payment
+                      <button className="btn-primary mt-3" disabled={busy || !payment.reference || payment.amount_cents <= 0} onClick={() => void doPay(detail.id)}>
+                        {busy ? "Recording…" : "Record payment"}
                       </button>
                     </div>
                   )}

@@ -62,6 +62,18 @@ describe("PoliciesPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Policies unavailable");
   });
 
+  it("retries a failed load", async () => {
+    let attempts = 0;
+    stubFetch({
+      "/api/policies": () => (++attempts === 1 ? jsonResponse({ detail: "Policies unavailable" }, 500) : jsonResponse([makePolicy()])),
+      "/api/quotes": () => jsonResponse([]),
+    });
+    render(<PoliciesPage userRole="ops" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Policies unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findAllByText("MP-000001")).toHaveLength(2);
+  });
+
   it("falls back to a generic load message when the failure is not an Error", async () => {
     stubFetch({ "/api/policies": () => Promise.reject("boom"), "/api/quotes": () => jsonResponse([]) });
     render(<PoliciesPage userRole="ops" />);

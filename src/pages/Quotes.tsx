@@ -4,6 +4,7 @@ import type { ProductVersion, Quote } from "../types";
 import { canAct, downloadCsv, filterQuotes, money, nextAction, premiumTotal, toCsv } from "../types";
 import { BreakDown, Card, EmptyState, ErrorBanner, Field, FilterBar, MoneyStat, NextActionTag, PageHeader, Skeleton, StatusChip } from "../components/ui";
 import { Icon } from "../components/icons";
+import { useBusy } from "../useBusy";
 import { QUOTE_REASONS } from "./Dashboard";
 
 export function QuotesPage({ userRole }: { userRole: string }) {
@@ -25,6 +26,7 @@ export function QuotesPage({ userRole }: { userRole: string }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const { busy, run } = useBusy();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -45,39 +47,42 @@ export function QuotesPage({ userRole }: { userRole: string }) {
     void load();
   }, [load]);
 
-  const create = async () => {
-    try {
-      setError(null);
-      const q = await quotesApi.create(form);
-      setShowForm(false);
-      setSelected(q);
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to create quote");
-    }
-  };
+  const create = () =>
+    run(async () => {
+      try {
+        setError(null);
+        const q = await quotesApi.create(form);
+        setShowForm(false);
+        setSelected(q);
+        await load();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to create quote");
+      }
+    });
 
-  const submit = async (id: number) => {
-    try {
-      setError(null);
-      const q = await quotesApi.submit(id);
-      setSelected(q);
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to submit quote");
-    }
-  };
+  const submit = (id: number) =>
+    run(async () => {
+      try {
+        setError(null);
+        const q = await quotesApi.submit(id);
+        setSelected(q);
+        await load();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to submit quote");
+      }
+    });
 
-  const decide = async (id: number) => {
-    try {
-      setError(null);
-      const q = await quotesApi.decide(id, decision.decision, decision.reason_code);
-      setSelected(q);
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to decide quote");
-    }
-  };
+  const decide = (id: number) =>
+    run(async () => {
+      try {
+        setError(null);
+        const q = await quotesApi.decide(id, decision.decision, decision.reason_code);
+        setSelected(q);
+        await load();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to decide quote");
+      }
+    });
 
   const canCreate = userRole === "broker" || userRole === "admin";
   const filtered = filterQuotes(quotes, { status: statusFilter, q: query });
@@ -113,10 +118,16 @@ export function QuotesPage({ userRole }: { userRole: string }) {
         }
       />
 
-      <ErrorBanner message={error} />
+      <ErrorBanner message={error} onRetry={() => void load()} />
 
       {showForm && canCreate && (
         <Card title="New quote">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void create();
+            }}
+          >
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Product version">
               <select className="input" value={form.product_version_code} onChange={(e) => setForm({ ...form, product_version_code: e.target.value })}>
@@ -144,9 +155,10 @@ export function QuotesPage({ userRole }: { userRole: string }) {
               <input type="number" min={0} max={10} className="input" value={form.claims_last_3_years} onChange={(e) => setForm({ ...form, claims_last_3_years: Number(e.target.value) })} />
             </Field>
           </div>
-          <button className="btn-primary mt-4" disabled={!form.product_version_code || !form.customer_name} onClick={() => void create()}>
-            Calculate premium
+          <button type="submit" className="btn-primary mt-4" disabled={busy || !form.product_version_code || !form.customer_name}>
+            {busy ? "Calculating…" : "Calculate premium"}
           </button>
+          </form>
         </Card>
       )}
 
@@ -226,7 +238,7 @@ export function QuotesPage({ userRole }: { userRole: string }) {
 
               <div className="mt-6 space-y-3 border-t border-line pt-5">
                 {canAct(userRole, "quote", detail.status, "submit") && (
-                  <button className="btn-primary" onClick={() => void submit(detail.id)}>Submit for underwriting</button>
+                  <button className="btn-primary" disabled={busy} onClick={() => void submit(detail.id)}>{busy ? "Submitting…" : "Submit for underwriting"}</button>
                 )}
                 {canAct(userRole, "quote", detail.status, "decide") && (
                   <div className="flex flex-wrap items-end gap-3">
@@ -244,7 +256,7 @@ export function QuotesPage({ userRole }: { userRole: string }) {
                         ))}
                       </select>
                     </Field>
-                    <button className="btn-primary" onClick={() => void decide(detail.id)}>Record decision</button>
+                    <button className="btn-primary" disabled={busy} onClick={() => void decide(detail.id)}>{busy ? "Recording…" : "Record decision"}</button>
                   </div>
                 )}
                 {!canAct(userRole, "quote", detail.status, "submit") && !canAct(userRole, "quote", detail.status, "decide") && (

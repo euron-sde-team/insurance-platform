@@ -80,6 +80,15 @@ describe("ProductsPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load products");
   });
 
+  it("retries a failed load", async () => {
+    let attempts = 0;
+    stubFetch({ "/api/products": () => (++attempts === 1 ? jsonResponse({ detail: "Products unavailable" }, 500) : jsonResponse([makeProduct()])) });
+    render(<ProductsPage userRole="broker" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Products unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("MOTOR-COMP-V1")).toBeTruthy();
+  });
+
   it("edits every field of the create form", async () => {
     const spy = stubFetch({ "/api/products": () => jsonResponse([makeProduct()]) });
     render(<ProductsPage userRole="admin" />);

@@ -104,10 +104,44 @@ describe("ClaimsPage", () => {
     expect(screen.getByText("Select a claim")).toBeTruthy();
   });
 
-  it("surfaces a load error", async () => {
-    stubFetch({}, () => jsonResponse({ detail: "Claims unavailable" }, 500));
+  it("surfaces a load error and retries on Retry", async () => {
+    let attempts = 0;
+    stubFetch({
+      "/api/claims": () => (++attempts === 1 ? jsonResponse({ detail: "Claims unavailable" }, 500) : jsonResponse([makeClaim()])),
+      "/api/policies": () => jsonResponse([makePolicy()]),
+      "/api/claims/1": () => jsonResponse(makeClaim()),
+      "/api/claims/1/history": () => jsonResponse([]),
+    });
     render(<ClaimsPage userRole="assessor" />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Claims unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("CLM-0001 — Meera Nair")).toBeTruthy();
+  });
+
+  it("fetches the first claim detail only once on arrival", async () => {
+    const spy = stubClaims();
+    render(<ClaimsPage userRole="assessor" />);
+    await screen.findByText("CLM-0001 — Meera Nair");
+    await waitFor(() => expect(spy.mock.calls.filter((c) => c[0] === "/api/claims/1").length).toBe(1));
+    expect(spy.mock.calls.filter((c) => c[0] === "/api/claims/1/history").length).toBe(1);
+  });
+
+  it("submits the register form with Enter (form submit)", async () => {
+    const spy = stubFetch({
+      "/api/claims": (_url, init) => (init?.method === "POST" ? jsonResponse(makeClaim()) : jsonResponse([])),
+      "/api/policies": () => jsonResponse([makePolicy()]),
+      "/api/claims/1": () => jsonResponse(makeClaim()),
+      "/api/claims/1/history": () => jsonResponse([]),
+    });
+    render(<ClaimsPage userRole="intake" />);
+    await screen.findByRole("heading", { name: "Claims workspace" });
+    fireEvent.click(screen.getByRole("button", { name: "Register claim" }));
+    fireEvent.change(screen.getByLabelText("Incident location"), { target: { value: "MG Road" } });
+    fireEvent.change(screen.getByLabelText("Claimant name"), { target: { value: "Meera Nair" } });
+    fireEvent.change(screen.getByLabelText("Claimed amount ($)"), { target: { value: "4200" } });
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Rear-end collision at a light" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Register claim" }).closest("form")!);
+    await waitFor(() => expect(spy.mock.calls.some((c) => c[0] === "/api/claims" && (c[1] as RequestInit).method === "POST")).toBe(true));
   });
 
   it("falls back to generic messages when failures are not Errors", async () => {
@@ -125,6 +159,17 @@ describe("ClaimsPage", () => {
     });
     render(<ClaimsPage userRole="assessor" />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load claim");
+  });
+
+  it("surfaces the Error message when claim detail fails with an Error", async () => {
+    stubFetch({
+      "/api/claims": () => jsonResponse([makeClaim()]),
+      "/api/policies": () => jsonResponse([]),
+      "/api/claims/1": () => Promise.reject(new Error("Detail backend down")),
+      "/api/claims/1/history": () => jsonResponse([]),
+    });
+    render(<ClaimsPage userRole="assessor" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Detail backend down");
   });
 
   it("surfaces generic messages when create, assess, approve and pay fail", async () => {

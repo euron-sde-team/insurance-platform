@@ -85,6 +85,21 @@ describe("DashboardPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Dashboard unavailable");
   });
 
+  it("retries a failed load", async () => {
+    let attempts = 0;
+    stubFetch({
+      "/api/dashboard": () => (++attempts === 1 ? jsonResponse({ detail: "Dashboard unavailable" }, 500) : jsonResponse(makeDashboard())),
+      "/api/policies": () => jsonResponse([makePolicy()]),
+      "/api/claims": () => jsonResponse([makeClaim()]),
+      "/api/quotes": () => jsonResponse([makeQuote()]),
+      "/api/audit": () => jsonResponse([makeAuditEvent()]),
+    });
+    render(<DashboardPage userRole="broker" onNavigate={vi.fn()} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Dashboard unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Active policies")).toBeTruthy();
+  });
+
   it("surfaces claim actions for an assessor and falls back to a generic error message", async () => {
     stubFetch({
       "/api/dashboard": () => jsonResponse(makeDashboard()),

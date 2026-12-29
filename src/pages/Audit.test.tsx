@@ -34,6 +34,15 @@ describe("AuditPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Audit unavailable");
   });
 
+  it("retries a failed load", async () => {
+    let attempts = 0;
+    stubFetch({ "/api/audit": () => (++attempts === 1 ? jsonResponse({ detail: "Audit unavailable" }, 500) : jsonResponse([makeAuditEvent()])) });
+    render(<AuditPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Audit unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Draft")).toBeTruthy();
+  });
+
   it("falls back to a generic message when the failure is not an Error, and filters by entity id", async () => {
     stubFetch({ "/api/audit": () => Promise.reject("boom") });
     render(<AuditPage />);

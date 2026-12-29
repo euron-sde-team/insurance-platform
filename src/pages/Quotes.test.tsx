@@ -95,6 +95,18 @@ describe("QuotesPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Quotes unavailable");
   });
 
+  it("retries a failed load", async () => {
+    let attempts = 0;
+    stubFetch({
+      "/api/products": () => (++attempts === 1 ? jsonResponse({ detail: "Quotes unavailable" }, 500) : jsonResponse([makeProduct()])),
+      "/api/quotes": () => jsonResponse([makeQuote()]),
+    });
+    render(<QuotesPage userRole="broker" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Quotes unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Quote #1 — Meera Nair")).toBeTruthy();
+  });
+
   it("falls back to a generic message when the load failure is not an Error", async () => {
     stubFetch({ "/api/products": () => Promise.reject("boom"), "/api/quotes": () => jsonResponse([]) });
     render(<QuotesPage userRole="broker" />);

@@ -4,6 +4,7 @@ import type { ProductVersion } from "../types";
 import { filterProducts, formatDate, money } from "../types";
 import { BreakDown, Card, EmptyState, ErrorBanner, Field, PageHeader, StatusChip } from "../components/ui";
 import { Icon } from "../components/icons";
+import { useBusy } from "../useBusy";
 
 const DEMO_EXCLUSIONS = ["Flood damage", "Driving under influence", "Commercial use"];
 
@@ -25,6 +26,7 @@ export function ProductsPage({ userRole }: { userRole: string }) {
   const [patch, setPatch] = useState({ deductible_cents: 0, base_premium_cents: 0, od_limit_cents: 0 });
   const [query, setQuery] = useState("");
   const [activeOnly, setActiveOnly] = useState(false);
+  const { busy, run } = useBusy();
 
   const load = useCallback(async () => {
     try {
@@ -39,28 +41,30 @@ export function ProductsPage({ userRole }: { userRole: string }) {
     void load();
   }, [load]);
 
-  const create = async () => {
-    try {
-      setError(null);
-      await productsApi.create({ ...form, line: "motor", exclusions: DEMO_EXCLUSIONS });
-      setShowForm(false);
-      setForm((f) => ({ ...f, version_code: "", name: "" }));
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to create product version");
-    }
-  };
+  const create = () =>
+    run(async () => {
+      try {
+        setError(null);
+        await productsApi.create({ ...form, line: "motor", exclusions: DEMO_EXCLUSIONS });
+        setShowForm(false);
+        setForm((f) => ({ ...f, version_code: "", name: "" }));
+        await load();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to create product version");
+      }
+    });
 
-  const savePatch = async (versionCode: string) => {
-    try {
-      setError(null);
-      await productsApi.patch(versionCode, patch);
-      setEditing(null);
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to update product version");
-    }
-  };
+  const savePatch = (versionCode: string) =>
+    run(async () => {
+      try {
+        setError(null);
+        await productsApi.patch(versionCode, patch);
+        setEditing(null);
+        await load();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to update product version");
+      }
+    });
 
   const isAdmin = userRole === "admin";
   const filtered = filterProducts(products, { q: query }).filter((p) => !activeOnly || p.active);
@@ -81,10 +85,16 @@ export function ProductsPage({ userRole }: { userRole: string }) {
         }
       />
 
-      <ErrorBanner message={error} />
+      <ErrorBanner message={error} onRetry={() => void load()} />
 
       {showForm && isAdmin && (
         <Card title="Create product version">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void create();
+            }}
+          >
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Version code">
               <input className="input" value={form.version_code} onChange={(e) => setForm({ ...form, version_code: e.target.value })} placeholder="MOTOR-COMP-V2" />
@@ -111,9 +121,10 @@ export function ProductsPage({ userRole }: { userRole: string }) {
               <input type="number" className="input" value={form.tax_rate_bps} onChange={(e) => setForm({ ...form, tax_rate_bps: Number(e.target.value) })} />
             </Field>
           </div>
-          <button className="btn-primary mt-4" disabled={!form.version_code || !form.name} onClick={() => void create()}>
-            Create version
+          <button type="submit" className="btn-primary mt-4" disabled={busy || !form.version_code || !form.name}>
+            {busy ? "Creating…" : "Create version"}
           </button>
+          </form>
         </Card>
       )}
 
@@ -215,10 +226,18 @@ export function ProductsPage({ userRole }: { userRole: string }) {
               <input type="number" className="input" value={patch.deductible_cents / 100} onChange={(e) => setPatch({ ...patch, deductible_cents: Math.round(Number(e.target.value) * 100) })} />
             </Field>
           </div>
-          <div className="mt-4 flex gap-3">
-            <button className="btn-primary" onClick={() => void savePatch(editing.version_code)}>Save changes</button>
-            <button className="btn-ghost" onClick={() => setEditing(null)}>Cancel</button>
-          </div>
+          <form
+            className="mt-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void savePatch(editing.version_code);
+            }}
+          >
+            <div className="flex gap-3">
+              <button type="submit" className="btn-primary" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
+              <button type="button" className="btn-ghost" onClick={() => setEditing(null)}>Cancel</button>
+            </div>
+          </form>
         </Card>
       )}
     </div>

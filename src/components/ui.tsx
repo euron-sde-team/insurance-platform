@@ -164,11 +164,19 @@ export function EmptyState({ title, hint, icon = "policies" }: { title: string; 
   );
 }
 
-export function ErrorBanner({ message }: { message: string | null }) {
+export function ErrorBanner({ message, onRetry }: { message: string | null; onRetry?: () => void }) {
   if (!message) return null;
   return (
-    <div className="rounded-xl border border-[#f5c6c1] bg-red-soft px-4 py-3 text-sm font-medium text-red" role="alert">
-      {message}
+    <div
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f5c6c1] bg-red-soft px-4 py-3 text-sm font-medium text-red"
+      role="alert"
+    >
+      <span>{message}</span>
+      {onRetry && (
+        <button type="button" className="btn-ghost !py-1.5 !px-3 text-sm" onClick={onRetry}>
+          Retry
+        </button>
+      )}
     </div>
   );
 }

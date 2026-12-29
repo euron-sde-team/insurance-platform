@@ -14,6 +14,7 @@ const QUOTE_REASONS: Record<string, string[]> = {
 };
 
 export function DashboardPage({ userRole, onNavigate }: { userRole: string; onNavigate: (v: View) => void }) {
+  const [loading, setLoading] = useState(true);
   const [data, setData] = useState<Dashboard | null>(null);
   const [policies, setPolicies] = useState<Policy[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
@@ -22,6 +23,7 @@ export function DashboardPage({ userRole, onNavigate }: { userRole: string; onNa
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    setLoading(true);
     try {
       setError(null);
       const [d, p, c, q, a] = await Promise.all([
@@ -38,6 +40,8 @@ export function DashboardPage({ userRole, onNavigate }: { userRole: string; onNa
       setActivity(a);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load dashboard");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -57,11 +61,12 @@ export function DashboardPage({ userRole, onNavigate }: { userRole: string; onNa
     : [];
 
   // What this role can do right now, derived from the same gates the server enforces.
-  const actions: Array<{ label: string; detail: string; view: View; icon: IconName }> = [
+  const actions: Array<{ key: string; label: string; detail: string; view: View; icon: IconName }> = [
     ...quotes
       .filter((q) => nextAction(userRole, "quote", q.status))
       .slice(0, 3)
       .map((q) => ({
+        key: `quote-${q.id}`,
         label: `${nextAction(userRole, "quote", q.status)} — ${q.customer_name}`,
         detail: `Quote #${q.id} · ${q.asset_make} ${q.asset_registration} · ${q.status}`,
         view: "quotes" as View,
@@ -71,6 +76,7 @@ export function DashboardPage({ userRole, onNavigate }: { userRole: string; onNa
       .filter((q) => q.status === "approved" && (userRole === "ops" || userRole === "admin"))
       .slice(0, 3)
       .map((q) => ({
+        key: `issue-${q.id}`,
         label: `Issue policy — ${q.customer_name}`,
         detail: `Quote #${q.id} · ${money(premiumTotal(q.premium))} / yr`,
         view: "policies" as View,
@@ -80,6 +86,7 @@ export function DashboardPage({ userRole, onNavigate }: { userRole: string; onNa
       .filter((c) => nextAction(userRole, "claim", c.status))
       .slice(0, 3)
       .map((c) => ({
+        key: `claim-${c.id}`,
         label: `${nextAction(userRole, "claim", c.status)} — ${c.claimant_name}`,
         detail: `${c.reference} · ${c.status.replace(/_/g, " ")} · ${money(payableOf(c.calculation) || c.claimed_amount_cents)}`,
         view: "claims" as View,
@@ -103,9 +110,9 @@ export function DashboardPage({ userRole, onNavigate }: { userRole: string; onNa
         }
       />
 
-      <ErrorBanner message={error} />
+      <ErrorBanner message={error} onRetry={() => void refresh()} />
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy={loading}>
         {stats.map((s) => (
           <button
             key={s.label}
@@ -140,7 +147,7 @@ export function DashboardPage({ userRole, onNavigate }: { userRole: string; onNa
         ) : (
           <ul className="divide-y divide-line">
             {actions.map((a) => (
-              <li key={`${a.view}-${a.label}`}>
+              <li key={a.key}>
                 <button onClick={() => onNavigate(a.view)} className="flex w-full items-center gap-3 py-3 text-left transition hover:text-teal-deep">
                   <span className="rounded-lg bg-teal-soft p-2 text-teal-deep">
                     <Icon name={a.icon} size={17} />

@@ -153,6 +153,18 @@ describe("ErrorBanner", () => {
     rerender(<ErrorBanner message="Server unavailable" />);
     expect(screen.getByRole("alert")).toHaveTextContent("Server unavailable");
   });
+
+  it("shows a Retry button when onRetry is given and calls it", () => {
+    const onRetry = vi.fn();
+    render(<ErrorBanner message="Server unavailable" onRetry={onRetry} />);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no Retry button without onRetry", () => {
+    render(<ErrorBanner message="Server unavailable" />);
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
 });
 
 describe("BreakDown", () => {

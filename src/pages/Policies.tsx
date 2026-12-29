@@ -4,6 +4,7 @@ import type { Policy, Quote } from "../types";
 import { downloadCsv, filterPolicies, formatDate, money, premiumTotal, toCsv } from "../types";
 import { Card, EmptyState, ErrorBanner, FilterBar, MoneyStat, PageHeader, Skeleton, StatusChip } from "../components/ui";
 import { Icon } from "../components/icons";
+import { useBusy } from "../useBusy";
 
 export function PoliciesPage({ userRole }: { userRole: string }) {
   const [policies, setPolicies] = useState<Policy[]>([]);
@@ -13,6 +14,7 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const { busy, run } = useBusy();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -32,27 +34,29 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
     void load();
   }, [load]);
 
-  const issue = async (quoteId: number) => {
-    try {
-      setError(null);
-      const policy = await policiesApi.issue(quoteId);
-      setSelected(policy);
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to issue policy");
-    }
-  };
+  const issue = (quoteId: number) =>
+    run(async () => {
+      try {
+        setError(null);
+        const policy = await policiesApi.issue(quoteId);
+        setSelected(policy);
+        await load();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to issue policy");
+      }
+    });
 
-  const renew = async (id: number) => {
-    try {
-      setError(null);
-      const policy = await policiesApi.renew(id);
-      setSelected(policy);
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to renew policy");
-    }
-  };
+  const renew = (id: number) =>
+    run(async () => {
+      try {
+        setError(null);
+        const policy = await policiesApi.renew(id);
+        setSelected(policy);
+        await load();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to renew policy");
+      }
+    });
 
   const canIssue = userRole === "ops" || userRole === "admin";
   const approvedQuotes = quotes.filter((q) => q.status === "approved");
@@ -81,7 +85,7 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
         }
       />
 
-      <ErrorBanner message={error} />
+      <ErrorBanner message={error} onRetry={() => void load()} />
 
       <FilterBar
         query={query}
@@ -107,7 +111,7 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
                     {q.asset_make} {q.asset_registration} · {q.product_version_code} · decided {q.decision_reason_code}
                   </p>
                 </div>
-                <button className="btn-primary !py-2" onClick={() => void issue(q.id)}><Icon name="plus" size={15} className="mr-1.5 inline-block" /> Issue policy</button>
+                <button className="btn-primary !py-2" disabled={busy} onClick={() => void issue(q.id)}>{busy ? "Issuing…" : <><Icon name="plus" size={15} className="mr-1.5 inline-block" /> Issue policy</>}</button>
               </li>
             ))}
           </ul>
@@ -172,7 +176,7 @@ export function PoliciesPage({ userRole }: { userRole: string }) {
               )}
               {canIssue && detail.status === "active" && (
                 <div className="mt-6 border-t border-line pt-5">
-                  <button className="btn-primary" onClick={() => void renew(detail.id)}>Renew for another 365 days</button>
+                  <button className="btn-primary" disabled={busy} onClick={() => void renew(detail.id)}>{busy ? "Renewing…" : "Renew for another 365 days"}</button>
                 </div>
               )}
             </Card>

@@ -67,7 +67,7 @@ export function AuditPage() {
         }
       />
 
-      <ErrorBanner message={error} />
+      <ErrorBanner message={error} onRetry={() => void refresh()} />
 
       <Card>
         <FilterBar
